@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Auth\PasskeyLoginResponse;
 use App\Classes\Synths\PriceSynth;
 use App\Exceptions\ErrorHandler;
 use App\Helpers\ExtensionHelper;
+use App\Http\Middleware\MustVerfiyEmail;
+use App\Http\Requests\Auth\PasskeyVerificationRequest;
 use App\Models\EmailLog;
 use App\Models\Extension;
 use App\Models\OauthClient;
@@ -28,6 +31,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Passkeys\Contracts\PasskeyLoginResponse as PasskeyLoginResponseContract;
+use Laravel\Passkeys\Http\Requests\PasskeyVerificationRequest as BasePasskeyVerificationRequest;
 use Laravel\Passport\Passport;
 use League\CommonMark\Extension\Table\TableExtension;
 use Livewire\Livewire;
@@ -43,6 +48,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Service provider for settings
         $this->app->register(SettingsProvider::class);
+        $this->app->singleton(PasskeyLoginResponseContract::class, PasskeyLoginResponse::class);
+        $this->app->bind(BasePasskeyVerificationRequest::class, PasskeyVerificationRequest::class);
 
         UrlGenerator::macro('alternateHasCorrectSignature', function (Request $request, $absolute = true, Closure|array $ignoreQuery = []) {
             // ensure the base path is applied to absolute url
@@ -141,6 +148,8 @@ class AppServiceProvider extends ServiceProvider
             return Route::post('/paymenter/update', $handle)->middleware('web')->name('paymenter.');
         });
         Livewire::propertySynthesizer(PriceSynth::class);
+        // Re-run the verified email check on Livewire updates of pages that require it
+        Livewire::addPersistentMiddleware([MustVerfiyEmail::class]);
 
         Gate::define('has-permission', function (User $user, string $ability) {
             return $user->hasPermission($ability);
@@ -153,11 +162,16 @@ class AppServiceProvider extends ServiceProvider
         Gate::defaultDenialResponse(Response::denyAsNotFound());
 
         try {
-            foreach (
-                collect(Extension::where(function ($query) {
-                    $query->where('enabled', true)->orWhere('type', 'server')->orWhere('type', 'gateway');
-                })->get())->unique('extension') as $extension
-            ) {
+            $extensions = Extension::query()
+                ->where(fn ($query) => $query
+                    ->where('enabled', true)
+                    ->orWhereIn('type', ['server', 'gateway']))
+                ->get(['id', 'extension', 'type'])
+                ->unique('extension');
+
+            $extensions->load('settings');
+
+            foreach ($extensions as $extension) {
                 ExtensionHelper::call($extension, 'boot', mayFail: true);
             }
         } catch (Exception $e) {
