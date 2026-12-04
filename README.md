@@ -55,6 +55,10 @@ For a detailed explanation of how to install and configure Paymenter, take a loo
 
 Or, get additional help via [Community Discord](https://discord.gg/xB4UUT3XQg).
 
+You can also deploy it on your own server with [Appdonia](https://appdonia.com):
+
+[![Deploy on Appdonia](https://appdonia.com/images/badges/deploy-on-appdonia.svg)](https://appdonia.com/self-host/paymenter)
+
 #### Requirements
 
 The requirements for Paymenter are the following:
