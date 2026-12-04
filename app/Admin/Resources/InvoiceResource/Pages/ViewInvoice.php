@@ -27,7 +27,7 @@ class ViewInvoice extends ViewRecord
         parent::mount($record);
 
         if (!config('settings.immutable_invoices_enabled', false)) {
-            redirect(InvoiceResource::getUrl('edit', ['record' => $record]));
+            $this->redirect(InvoiceResource::getUrl('edit', ['record' => $record]));
         }
     }
 
@@ -111,8 +111,8 @@ class ViewInvoice extends ViewRecord
                 ->label('Download PDF')
                 ->action(function (Invoice $invoice) {
                     return response()->streamDownload(function () use ($invoice) {
-                        echo PDF::generateInvoice($invoice)->stream();
-                    }, 'invoice-' . ($invoice->number ?? $invoice->id) . '.pdf');
+                        echo PDF::generateInvoice($invoice)->output();
+                    }, $invoice->pdfDownloadFilename());
                 }),
         ];
     }

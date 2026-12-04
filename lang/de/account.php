@@ -11,7 +11,7 @@ return [
     'passkeys' => 'Passkeys',
     'passkeys_description' => 'Melden Sie sich mit Ihrem Fingerabdruck, per Gesichtserkennung, mit einem Sicherheitsschlüssel oder mit der PIN Ihres Geräts an.',
     'passkeys_unsupported' => 'Dieser Browser kann keine Passkeys hinzufügen. Sie können jedoch vorhandene Passkeys einsehen und entfernen.',
-    'passkey_name' => 'Passkey name',
+    'passkey_name' => 'Name des Passkeys',
     'passkey_name_placeholder' => 'Zum Beispiel: Mein Laptop',
     'add_passkey' => 'Passkey Hinzufügen',
     'no_passkeys' => 'Sie haben noch keine Passkey hinzugefügt.',

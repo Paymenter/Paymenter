@@ -13,6 +13,7 @@ use App\Observers\InvoiceObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Str;
 use OwenIt\Auditing\Contracts\Auditable;
 
 #[ObservedBy([InvoiceObserver::class])]
@@ -82,6 +83,21 @@ class Invoice extends Model implements Auditable
     {
         return Attribute::make(
             get: fn () => new Price(['price' => $this->total, 'currency' => $this->currency, 'tax' => $this->tax])
+        );
+    }
+
+    /**
+     * Total of the invoice items, without adjustment notes.
+     * Used for the subtotal and tax breakdown, as adjustment notes are listed separately.
+     */
+    public function formattedItemsTotal(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => new Price([
+                'price' => $this->items->sum(fn ($item) => $this->moneyToCents($item->price) * $item->quantity) / 100.0,
+                'currency' => $this->currency,
+                'tax' => $this->tax,
+            ])
         );
     }
 
@@ -237,6 +253,14 @@ class Invoice extends Model implements Auditable
         return Attribute::make(
             get: fn () => PDF::generateInvoice($this)
         );
+    }
+
+    public function pdfDownloadFilename(): string
+    {
+        $number = str_replace(['/', '\\'], ' ', (string) ($this->number ?: $this->id));
+        $name = Str::slug($number);
+
+        return 'invoice-' . ($name !== '' ? $name : $this->id) . '.pdf';
     }
 
     public function getRouteKey()
