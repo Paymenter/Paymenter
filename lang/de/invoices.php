@@ -68,7 +68,7 @@ return [
     'refund_amount_positive' => 'Der Erstattungsbetrag muss größer als 0 sein.',
     'refund_amount_exceeds_refundable' => 'Der Erstattungsbetrag darf den erstattungsfähigen Betrag von :max. nicht überschreiten.',
     'credit_refund_warning_title' => 'Rückerstattung von Guthaben',
-    'credit_refund_warning' => "Bei der Rückerstattung dieser Zahlung wird das Guthaben des Kunden nicht abgezogen. Ziehen Sie das verbleibende Guthaben manuell ab.",
+    'credit_refund_warning' => 'Bei der Rückerstattung dieser Zahlung wird das Guthaben des Kunden nicht abgezogen. Ziehen Sie das verbleibende Guthaben manuell ab.',
     'refund_success' => 'Erstattung Erfolgreich verarbeitet',
     'refund_failed' => 'Erstattung fehlgeschlagen',
     'refund_via_gateway' => 'Erstattung über Zahlungsdiensliester',
