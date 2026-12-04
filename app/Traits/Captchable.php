@@ -26,8 +26,10 @@ trait Captchable
             $this->turnstile($this->captcha);
         } elseif (config('settings.captcha') == 'hcaptcha') {
             $this->hcaptcha($this->captcha);
-        } elseif (config('settings.captcha') == 'recaptcha-v2' || config('settings.captcha') == 'recaptcha-v3') {
-            $this->recaptcha($this->captcha);
+        } elseif (config('settings.captcha') == 'recaptcha-v2') {
+            $this->recaptchaV2($this->captcha);
+        } elseif (config('settings.captcha') == 'recaptcha-v3') {
+            $this->recaptchaV3($this->captcha);
         }
     }
 
@@ -59,12 +61,10 @@ trait Captchable
         }
 
         throw ValidationException::withMessages(['captcha' => __('validation.captcha_invalid')]);
-
-        return $this->is_valid = false;
     }
 
     // Google Recaptcha
-    private function recaptcha($value)
+    private function recaptchaV2($value)
     {
         $response = Http::asForm()->acceptJson()->post('https://www.google.com/recaptcha/api/siteverify', [
             'secret' => config('settings.captcha_secret'),
@@ -77,8 +77,22 @@ trait Captchable
         }
 
         throw ValidationException::withMessages(['captcha' => __('validation.captcha_invalid')]);
+    }
 
-        return $this->is_valid = false;
+    private function recaptchaV3($value)
+    {
+        $response = Http::asForm()->acceptJson()->post('https://www.google.com/recaptcha/api/siteverify', [
+            'secret' => config('settings.captcha_secret'),
+            'response' => $value,
+            'remoteip' => request()->ip(),
+        ]);
+
+        if ($response->json()['success'] &&
+            $response->json()['score'] >= 0.5) {
+            return $this->is_valid = true;
+        }
+
+        throw ValidationException::withMessages(['captcha' => __('validation.captcha_invalid')]);
     }
 
     // hCaptcha
@@ -95,7 +109,5 @@ trait Captchable
         }
 
         throw ValidationException::withMessages(['captcha' => __('validation.captcha_invalid')]);
-
-        return $this->is_valid = false;
     }
 }
