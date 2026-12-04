@@ -32,11 +32,18 @@ use Str;
     version: 'builtin',
     author: 'Paymenter',
     url: 'https://paymenter.org/docs/extensions/stripe',
-    icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzUzM0FGRCIvPjxwYXRoIGQ9Ik0xMjAgMzkyTDM5MiAzMzRWMTEyTDEyMCAxNz hWMzk yWiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg=='
+    icon: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgZmlsbD0iIzUzM0FGRCIvPjxwYXRoIGQ9Ik0xMjAgMzkyTDM5MiAzMzRWMTEyTDEyMCAxNzhWMzkyWiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg=='
 )]
 class Stripe extends Gateway
 {
     private const API_VERSION = '2025-07-30.basil';
+
+    private const WEBHOOK_TOLERANCE = 300;
+
+    private const ZERO_DECIMAL_CURRENCIES = [
+        'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+        'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF',
+    ];
 
     public function boot()
     {
@@ -53,14 +60,14 @@ class Stripe extends Gateway
                 try {
                     $this->updateSubscription($event->service);
                 } catch (Exception $e) {
+                    report($e);
                 }
             }
-            // Check if the service is canceled
             if ($event->service->isDirty('status') && $event->service->status === Service::STATUS_CANCELLED) {
                 try {
                     $this->cancelSubscription($event->service);
                 } catch (Exception $e) {
-                    // Ignore exception
+                    report($e);
                 }
             }
         });
@@ -68,13 +75,12 @@ class Stripe extends Gateway
         Event::listen(Created::class, function (Created $event) {
             $service = $event->cancellation->service;
             if ($service->properties->where('key', 'has_stripe_subscription')->first()?->value !== '1' || !$service->subscription_id) {
-                // If the service is not a stripe subscription, skip
                 return;
             }
             try {
                 $this->cancelSubscription($service);
             } catch (Exception $e) {
-                // Ignore exception
+                report($e);
             }
         });
     }
@@ -124,7 +130,7 @@ class Stripe extends Gateway
 
     public function updated(Extension $gateway)
     {
-        if (!empty($gateway->settings()->where('key', 'stripe_webhook_secret')->first()->value)) {
+        if (!empty($gateway->settings()->where('key', 'stripe_webhook_secret')->first()?->value)) {
             return;
         }
 
@@ -171,19 +177,37 @@ class Stripe extends Gateway
             ->send();
     }
 
+    private function toMinorUnit(float|int|string $amount, string $currency): int
+    {
+        if (in_array(strtoupper($currency), self::ZERO_DECIMAL_CURRENCIES, true)) {
+            return (int) round((float) $amount);
+        }
+
+        return (int) round((float) $amount * 100);
+    }
+
+    private function fromMinorUnit(int|float $amount, string $currency): float
+    {
+        if (in_array(strtoupper($currency), self::ZERO_DECIMAL_CURRENCIES, true)) {
+            return (float) $amount;
+        }
+
+        return $amount / 100;
+    }
+
     private function request($method, $url, $data = [])
     {
         return Http::withHeaders([
             'Authorization' => 'Bearer ' . $this->config('stripe_secret_key'),
             'Stripe-Version' => self::API_VERSION,
-        ])->asForm()->$method('https://api.stripe.com/v1' . $url, $data)->throw()->object();
+        ])->timeout(30)->asForm()->$method('https://api.stripe.com/v1' . $url, $data)->throw()->object();
     }
 
     public function pay($invoice, $total)
     {
         $intentData = [
             'description' => __('invoices.payment_for_invoice', ['number' => $invoice->number ?? $invoice->id]),
-            'amount' => $total * 100,
+            'amount' => $this->toMinorUnit($total, $invoice->currency_code),
             'currency' => $invoice->currency_code,
             'automatic_payment_methods' => ['enabled' => 'true'],
             'metadata' => ['invoice_id' => $invoice->id],
@@ -213,48 +237,73 @@ class Stripe extends Gateway
 
         $event = json_decode($request->getContent());
 
-        // Handle the event
+        if (!$event || !isset($event->type)) {
+            return response()->json(['error' => 'Invalid payload'], 400);
+        }
+
         switch ($event->type) {
             case 'payment_intent.processing':
-                $paymentIntent = $event->data->object; // contains a StripePaymentIntent
+                $paymentIntent = $event->data->object;
                 if (!isset($paymentIntent->metadata->invoice_id)) {
                     break;
                 }
-                ExtensionHelper::addProcessingPayment($paymentIntent->metadata->invoice_id, 'Stripe', $paymentIntent->amount / 100, null, $paymentIntent->id);
+                ExtensionHelper::addProcessingPayment(
+                    $paymentIntent->metadata->invoice_id,
+                    'Stripe',
+                    $this->fromMinorUnit($paymentIntent->amount, $paymentIntent->currency),
+                    null,
+                    $paymentIntent->id
+                );
                 break;
-                // Normal payment
             case 'payment_intent.succeeded':
-                $paymentIntent = $event->data->object; // contains a StripePaymentIntent
+                $paymentIntent = $event->data->object;
                 if (!isset($paymentIntent->metadata->invoice_id)) {
                     break;
                 }
-                ExtensionHelper::addPayment($paymentIntent->metadata->invoice_id, 'Stripe', $paymentIntent->amount / 100, null, $paymentIntent->id);
+                $invoiceModel = Invoice::find($paymentIntent->metadata->invoice_id);
+                if (!$invoiceModel || strtolower($invoiceModel->currency_code) !== strtolower($paymentIntent->currency)) {
+                    break;
+                }
+                ExtensionHelper::addPayment(
+                    $invoiceModel->id,
+                    'Stripe',
+                    $this->fromMinorUnit($paymentIntent->amount, $paymentIntent->currency),
+                    null,
+                    $paymentIntent->id
+                );
                 break;
             case 'payment_intent.payment_failed':
-                $paymentIntent = $event->data->object; // contains a StripePaymentIntent
+                $paymentIntent = $event->data->object;
                 if (!isset($paymentIntent->metadata->invoice_id)) {
                     break;
                 }
-                ExtensionHelper::addFailedPayment($paymentIntent->metadata->invoice_id, 'Stripe', $paymentIntent->amount / 100, null, $paymentIntent->id);
+                ExtensionHelper::addFailedPayment(
+                    $paymentIntent->metadata->invoice_id,
+                    'Stripe',
+                    $this->fromMinorUnit($paymentIntent->amount, $paymentIntent->currency),
+                    null,
+                    $paymentIntent->id
+                );
                 break;
             case 'charge.updated':
-                $charge = $event->data->object; // contains a StripeCharge
+                $charge = $event->data->object;
+                if (empty($charge->payment_intent)) {
+                    break;
+                }
                 $invoiceTransaction = InvoiceTransaction::where('transaction_id', $charge->payment_intent)->first();
                 if (!$invoiceTransaction) {
                     break;
                 }
-                // Get fee from charge
                 $fee = 0;
                 if ($charge->balance_transaction) {
                     $balanceTransaction = $this->request('get', '/balance_transactions/' . $charge->balance_transaction);
-                    $fee = $balanceTransaction->fee / 100;
+                    $fee = $this->fromMinorUnit($balanceTransaction->fee, $balanceTransaction->currency);
                 }
                 ExtensionHelper::addPaymentFee($charge->payment_intent, $fee);
 
                 break;
             case 'setup_intent.succeeded':
-                $setupIntent = $event->data->object; // contains a StripeSetupIntent
-                // If it's a billing agreement, call setupBillingAgreement
+                $setupIntent = $event->data->object;
                 if (!isset($setupIntent->metadata->is_billing_agreement) || $setupIntent->metadata->is_billing_agreement !== '1') {
                     $this->setupSubscription($setupIntent);
                 } else {
@@ -262,56 +311,63 @@ class Stripe extends Gateway
                 }
                 break;
             case 'subscription_schedule.canceled':
-                $subscriptionSchedule = $event->data->object; // contains a StripeSubscriptionSchedule
+                $subscriptionSchedule = $event->data->object;
                 $service = Service::where('subscription_id', $subscriptionSchedule->id)->first();
                 if ($service) {
                     $service->update(['subscription_id' => null]);
                 }
                 break;
             case 'invoice.created':
-                $invoice = $event->data->object; // contains a StripeInvoice
+                $invoice = $event->data->object;
 
                 if ($this->config('stripe_use_subscriptions') !== true) {
                     break;
                 }
 
-                // Check if its draft and does exist in our database
-                if ($invoice->status === 'draft' && $invoice->parent->type === 'subscription_details') {
-                    $service = Service::where('subscription_id', $invoice->parent->subscription_details->subscription)->first();
+                if ($invoice->status === 'draft' && ($invoice->parent?->type ?? null) === 'subscription_details') {
+                    $subscriptionId = $invoice->parent?->subscription_details?->subscription;
+                    $service = $subscriptionId ? Service::where('subscription_id', $subscriptionId)->first() : null;
 
                     if ($service) {
                         $this->request('post', '/invoices/' . $invoice->id . '/finalize');
-                        // Pay the invoice using Stripe
                         $this->request('post', '/invoices/' . $invoice->id . '/pay');
                     }
                 }
                 break;
             case 'invoice.payment_succeeded':
-                // Mark invoice as paid
-                $invoice = $event->data->object; // contains a StripeInvoice
+                $invoice = $event->data->object;
 
-                if ($invoice->parent->type !== 'subscription_details') {
+                if (($invoice->parent?->type ?? null) !== 'subscription_details') {
                     break;
                 }
 
-                $service = Service::where('subscription_id', $invoice->parent->subscription_details->subscription)->first();
+                $subscriptionId = $invoice->parent?->subscription_details?->subscription;
+                $service = $subscriptionId ? Service::where('subscription_id', $subscriptionId)->first() : null;
                 if ($service) {
-                    $invoiceModel = $service->invoiceItems->sortByDesc('created_at')->first()->invoice;
+                    $invoiceModel = $service->invoiceItems->sortByDesc('created_at')->first()?->invoice;
+                    if (!$invoiceModel) {
+                        break;
+                    }
                     $paymentIntents = $this->request('get', '/invoice_payments', ['invoice' => $invoice->id]);
                     $paymentIntent = collect($paymentIntents->data)->first();
 
-                    if ($paymentIntent->payment->type !== 'payment_intent') {
+                    if (!$paymentIntent || ($paymentIntent->payment?->type ?? null) !== 'payment_intent') {
                         break;
                     }
 
-                    ExtensionHelper::addPayment($invoiceModel->id, 'Stripe', $invoice->amount_paid / 100, null, $paymentIntent->payment->payment_intent);
+                    ExtensionHelper::addPayment(
+                        $invoiceModel->id,
+                        'Stripe',
+                        $this->fromMinorUnit($invoice->amount_paid, $invoice->currency),
+                        null,
+                        $paymentIntent->payment->payment_intent
+                    );
                 }
                 break;
             default:
-                // Not a event type we care about, just return 200
         }
 
-        http_response_code(200);
+        return response()->json(['status' => 'ok']);
     }
 
     private function setupSubscription($setupIntent)
@@ -321,7 +377,7 @@ class Stripe extends Gateway
         $stripeCustomerId = $user->properties->where('key', 'stripe_id')->first();
         // Create customer if not exists
         if (!$stripeCustomerId) {
-            throw new Exception('Stripe customer not found', $user);
+            throw new Exception('Stripe customer not found for user ' . $user->id);
         } else {
             $customer = $this->request('get', '/customers/' . $stripeCustomerId->value);
         }
@@ -361,7 +417,7 @@ class Stripe extends Gateway
                             'price_data' => [
                                 'currency' => $invoice->currency_code,
                                 'product' => $stripeProduct->id,
-                                'unit_amount' => $item->price * 100,
+                                'unit_amount' => $this->toMinorUnit($item->price, $invoice->currency_code),
                                 'recurring' => [
                                     'interval' => $service->plan->billing_unit,
                                     'interval_count' => $service->plan->billing_period,
@@ -383,7 +439,7 @@ class Stripe extends Gateway
                         'price_data' => [
                             'currency' => $invoice->currency_code,
                             'product' => $stripeProduct->id,
-                            'unit_amount' => ($service->price * $service->quantity) * 100,
+                            'unit_amount' => $this->toMinorUnit($service->price * $service->quantity, $invoice->currency_code),
                             'recurring' => [
                                 'interval' => $service->plan->billing_unit,
                                 'interval_count' => $service->plan->billing_period,
@@ -447,7 +503,7 @@ class Stripe extends Gateway
                 $key = count($phases) - 1;
                 $phases[$key]['items'][0]->price_data = [
                     'currency' => $service->currency->code,
-                    'unit_amount' => $service->price * 100,
+                    'unit_amount' => $this->toMinorUnit($service->price, $service->currency->code),
                     'product' => $stripeProduct->id,
                     'recurring' => [
                         'interval' => $service->plan->billing_unit,
@@ -471,7 +527,7 @@ class Stripe extends Gateway
                 $this->request('post', '/subscription_items/' . $item->id, [
                     'price_data' => [
                         'currency' => $service->currency->code,
-                        'unit_amount' => $service->price * 100,
+                        'unit_amount' => $this->toMinorUnit($service->price, $service->currency->code),
                         'product' => $item->price->product,
                         'recurring' => [
                             'interval' => $service->plan->billing_unit,
@@ -502,7 +558,7 @@ class Stripe extends Gateway
                 $this->request('post', '/subscription_items/' . $item->id, [
                     'price_data' => [
                         'currency' => $service->currency->code,
-                        'unit_amount' => $service->price * 100,
+                        'unit_amount' => $this->toMinorUnit($service->price, $service->currency->code),
                         'product' => $item->price->product,
                         'recurring' => [
                             'interval' => $service->plan->billing_unit,
@@ -522,7 +578,7 @@ class Stripe extends Gateway
 
     public function cancelSubscription(Service $service)
     {
-        if (!$service->subscription_id && !$service->properties->where('key', 'has_stripe_subscription')->first()) {
+        if (!$service->subscription_id || !$service->properties->where('key', 'has_stripe_subscription')->first()) {
             return;
         }
         $this->request('delete', '/subscriptions/' . $service->subscription_id);
@@ -646,8 +702,7 @@ class Stripe extends Gateway
                 'message' => 'Could not add payment method, setup not completed successfully.',
             ]);
         }
-        // Validate if user id matches
-        if (Auth::id() != $setupIntent->metadata->user_id) {
+        if ((string) Auth::id() !== (string) ($setupIntent->metadata->user_id ?? '') || ($setupIntent->metadata->is_billing_agreement ?? null) !== '1') {
             abort(403, 'Unauthorized');
         }
 
@@ -692,8 +747,7 @@ class Stripe extends Gateway
         if ($latestAttempt && isset($latestAttempt->payment_method_details)) {
             $details = $latestAttempt->payment_method_details;
 
-            if (in_array($details->type, ['ideal', 'bancontact', 'sofort'])) {
-                // These payment methods can be converted to SEPA Direct Debit
+            if (in_array($details->type, ['ideal', 'bancontact', 'sofort']) && !empty($details->{$details->type}?->generated_sepa_debit)) {
                 return $this->request('get', '/payment_methods/' . $details->{$details->type}->generated_sepa_debit);
             }
         }
@@ -759,10 +813,9 @@ class Stripe extends Gateway
             $customer = $this->request('get', '/customers/' . $stripeCustomerId->value);
         }
 
-        // Create payment intent
         try {
-            $intent = $this->request('post', '/payment_intents', [
-                'amount' => $amount * 100,
+            $this->request('post', '/payment_intents', [
+                'amount' => $this->toMinorUnit($amount, $invoice->currency_code),
                 'currency' => $invoice->currency_code,
                 'customer' => $customer->id,
                 'payment_method' => $billingAgreement->external_reference,
@@ -771,54 +824,66 @@ class Stripe extends Gateway
                 'metadata' => ['invoice_id' => $invoice->id, 'billing_agreement_id' => $billingAgreement->id],
             ]);
         } catch (Exception $e) {
-            if ($e instanceof RequestException && $e->response->status() === 400) {
-                $error = $e->response->object()->error;
-                // If error is invalid_request_error and message contains "The provided currency" we can show the message
-                if ($error->type === 'invalid_request_error' && Str::contains($error->message, 'The currency provided')) {
+            if ($e instanceof RequestException && in_array($e->response->status(), [400, 402], true)) {
+                $error = $e->response->object()?->error;
+                if (($error->type ?? null) === 'invalid_request_error' && Str::contains($error->message ?? '', 'The currency provided')) {
                     throw new DisplayException('Cannot charge the billing agreement because the card does not support the invoice currency (' . $invoice->currency_code . '). Please use another payment method.');
                 }
+                if (($error->type ?? null) === 'card_error' && !empty($error->message)) {
+                    throw new DisplayException($error->message);
+                }
             }
+            report($e);
             throw new DisplayException('Could not process payment');
         }
 
         return true;
     }
 
-    // Function to split and decode the Stripe-Signature header
-    private function getHeaderValues($sig_header)
+    private function getHeaderValues(?string $sig_header): array
     {
+        if (empty($sig_header)) {
+            return [null, []];
+        }
+
         $parts = explode(',', $sig_header);
         $timestamp = null;
-        $signature = null;
+        $signatures = [];
 
         foreach ($parts as $part) {
-            if (strpos($part, 't=') === 0) {
+            $part = trim($part);
+            if (str_starts_with($part, 't=')) {
                 $timestamp = substr($part, 2);
-            } elseif (strpos($part, 'v1=') === 0) {
-                $signature = substr($part, 3);
+            } elseif (str_starts_with($part, 'v1=')) {
+                $signatures[] = substr($part, 3);
             }
         }
 
-        return [$timestamp, $signature];
+        return [$timestamp, $signatures];
     }
 
-    // Validate the signature
-    private function isValidSignature($payload, $sig_header, $secret)
+    private function isValidSignature($payload, ?string $sig_header, $secret): bool
     {
-        [$timestamp, $signature] = $this->getHeaderValues($sig_header);
+        [$timestamp, $signatures] = $this->getHeaderValues($sig_header);
 
-        if (empty($timestamp) || empty($signature) || empty($secret)) {
+        if (empty($timestamp) || !ctype_digit($timestamp) || empty($signatures) || empty($secret)) {
             return false;
         }
 
-        // Create the signed payload string
-        $signed_payload = $timestamp . '.' . $payload;
+        if (abs(time() - (int) $timestamp) > self::WEBHOOK_TOLERANCE) {
+            return false;
+        }
 
-        // Compute the expected signature
+        $signed_payload = $timestamp . '.' . $payload;
         $expected_signature = hash_hmac('sha256', $signed_payload, $secret);
 
-        // Compare the expected signature to the actual signature
-        return hash_equals($expected_signature, $signature);
+        foreach ($signatures as $signature) {
+            if (hash_equals($expected_signature, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function supportsRefunds(): bool
@@ -836,7 +901,7 @@ class Stripe extends Gateway
 
         $refundData = [
             'payment_intent' => $paymentIntentId,
-            'amount' => (int) round($amount * 100),
+            'amount' => $this->toMinorUnit($amount, $transaction->invoice->currency_code),
         ];
 
         $this->request('post', '/refunds', $refundData);
