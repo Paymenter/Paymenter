@@ -158,6 +158,9 @@ return [
     'url' => ':attribute muss eine gültige URL sein.',
     'ulid' => ':attribute muss eine gültige ULID sein.',
     'uuid' => ':attribute muss eine gültige UUID sein.',
+    'captcha_required' => 'Das CAPTCHA ist erforderlich.',
+    'captcha_failed' => 'Das CAPTCHA konnte nicht überprüft werden.',
+    'captcha_invalid' => 'Das CAPTCHA war ungültig.',
 
     /*
     |--------------------------------------------------------------------------

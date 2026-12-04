@@ -21,6 +21,7 @@ return [
     'sign_in_title' => 'Mit deinem Account anmelden',
     'or_sign_in_with' => 'Oder anmelden mit',
     'forgot_password' => 'Passwort vergessen?',
+    'remember_me' => 'Angemeldet bleiben',
     'dont_have_account' => 'Du hast noch kein Konto?',
     'already_have_account' => 'Du hast bereits ein Konto?',
 
@@ -37,7 +38,12 @@ return [
 
     'oauth' => [
         'unverified_discord_account' => 'Dein Discord Account ist nicht verifiziert.',
+        'unverified_google_account' => 'Ihr Google-Konto ist nicht verifiziert.',
         'account_not_registered' => 'Du bist nicht auf dieser Seite registriert.',
+        'authorization_request' => 'Autorisierungsanfrage',
+        'requesting_permission' => 'bittet um die Erlaubnis, auf Ihr Konto zugreifen zu dürfen.',
+        'scopes_title' => 'Diese Anwendung wird folgende Funktionen bieten:',
+        'authorize' => 'Autorisieren',
     ],
 
     'reset_password' => 'Passwort zurücksetzen',
@@ -45,9 +51,9 @@ return [
     'verify_2fa' => '2FA verifizieren',
     'verify' => 'Überprüfen',
     'sign_in_with_passkey' => 'Mit einem Passkey anmelden',
-    'passkey_signing_in' => 'Warte auf deinen Passkey …',
-    'confirm_password_title' => 'Passwort bestätigen',
-    'confirm_password_description' => 'Bestätige dein Passwort, bevor du Passkeys verwaltest.',
+    'passkey_signing_in' => 'Warten auf Ihren Passkey…',
+    'confirm_password_title' => 'Bestätigen Sie Ihr Passwort',
+    'confirm_password_description' => 'Zu Ihrer Sicherheit sollten Sie Ihr Passwort bestätigen, bevor Sie Passkeys verwalten.',
     'confirm_password' => 'Passwort bestätigen',
 
     'verification' => [

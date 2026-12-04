@@ -33,4 +33,10 @@ return [
     'select_service' => 'Dienst wählen',
     'create' => 'Erstellen',
     'no_tickets' => 'Keine Tickets gefunden',
+    'initial_message' => 'Ursprüngliche Nachricht',
+    'ticket_header' => 'Ticket-Nr. :id - :subject',
+    'message_sent' => 'Nachricht erfolgreich gesendet',
+    'closing_disabled' => 'Das Schließen von Tickets ist deaktiviert.',
+    'rate_limit_create' => 'Zu viele Versuche, ein Ticket zu erstellen. Bitte versuchen Sie es in :seconds Sekunden erneut.',
+    'rate_limit_message' => 'Zu viele Versuche, eine Nachricht zu senden. Bitte versuchen Sie es in :seconds Sekunden erneut.',
 ];

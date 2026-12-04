@@ -20,7 +20,7 @@ return [
     'cancel_end_of_period' => 'Am Ende des Abrechnungszeitraums kündigen',
     'cancel_immediate_warning' => 'Wenn du den Button drückst, wird der Dienst sofort gekündigt und du kannst ihn nicht mehr nutzen.',
     'cancellation_requested' => 'Kündigung angefragt',
-    'not_cancellable' => 'This service cannot be cancelled',
+    'not_cancellable' => 'Dieser Dienstleistungen kann nicht gekündigt werden',
 
     'current_plan' => 'Aktuelles Paket',
     'new_plan' => 'Neues Paket',
@@ -36,6 +36,12 @@ return [
     'next_step' => 'Nächster Schritt',
 
     'upgrade_pending' => 'Du kannst kein Upgrade durchführen, solange du noch offene Rechnungen hast',
+    'not_upgradable' => 'Dieser Dienst lässt sich nicht erweitern.',
+    'invalid_upgrade' => 'Ungültiges Upgrade.',
+    'upgrade_no_changes' => 'Sie haben nichts geändert. Bitte wählen Sie ein anderes Produkt aus oder ändern Sie die Konfigurationsoptionen.',
+    'upgrade_completed' => 'Das Upgrade ist abgeschlossen.',
+    'upgrade_completed_credited' => 'Das Upgrade ist abgeschlossen. Wir haben den Restbetrag Ihrem Kontostand gutgeschrieben.',
+    'upgrade_added_to_cart' => 'Das Upgrade wurde Ihrem Warenkorb hinzugefügt. Bitte schließen Sie die Zahlung ab, um fortzufahren.',
 
     'outstanding_invoice' => 'Du hast eine ausstehende Rechnung',
     'view_and_pay' => 'Hier klicken, um anzuzeigen und zu bezahlen',
@@ -73,5 +79,8 @@ return [
     'label_placeholder' => 'Geben Sie eine benutzerdefinierte Bezeichnung für diesen Dienst ein',
     'label_modal_title' => 'Dienstleistungsbezeichnung bearbeiten',
     'update_label' => 'Bezeichnung aktualisieren',
+    'label_updated' => 'Service-Bezeichnung erfolgreich aktualisiert',
+    'view_not_found' => 'Ansicht nicht gefunden',
+    'view_load_error' => 'Beim Laden der Ansicht ist ein Fehler aufgetreten',
 
 ];
