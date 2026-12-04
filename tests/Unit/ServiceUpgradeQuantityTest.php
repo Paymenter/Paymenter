@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Enums\InvoiceTransactionStatus;
+use App\Models\Invoice;
 use App\Models\Price;
 use App\Models\Service;
 use App\Models\ServiceUpgrade;
@@ -25,6 +27,22 @@ class ServiceUpgradeQuantityTest extends TestCase
     {
         // $10 -> $5 per unit, a full period left, 3 units: 3 x -$5
         $upgrade = $this->makeUpgrade(newPrice: 5.00, quantity: 3);
+        $service = $upgrade->service;
+        $invoice = Invoice::createQuietly([
+            'user_id' => $service->user_id,
+            'currency_code' => $service->currency_code,
+            'status' => Invoice::STATUS_PAID,
+        ]);
+        $invoice->items()->createQuietly([
+            'reference_type' => Service::class,
+            'reference_id' => $service->id,
+            'price' => 10.00,
+            'quantity' => 3,
+        ]);
+        $invoice->transactions()->createQuietly([
+            'amount' => 30.00,
+            'status' => InvoiceTransactionStatus::Succeeded,
+        ]);
 
         $this->assertEquals(-15.00, $upgrade->calculatePrice()->price);
     }
