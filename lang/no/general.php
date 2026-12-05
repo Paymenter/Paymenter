@@ -34,11 +34,11 @@ return [
     ],
 
     'all_rights_reserved' => 'Alle rettigheter reservert.',
-    'copyright' => '© :year :app_name. | All rights reserved.',
+    'copyright' => '©️ :year :app_name. ″Alle rettigheter reservert.',
     'powered_by' => 'Powered by',
     'update' => 'Oppdater',
     'save' => 'Lagre',
-    'select_plan' => 'Select a plan',
-    'language' => 'Language',
-    'select_language' => 'Select language',
+    'select_plan' => 'Velg et abonnement',
+    'language' => 'Språk',
+    'select_language' => 'Velg språk',
 ];
