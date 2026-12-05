@@ -10,7 +10,7 @@ return [
     'view' => 'Vis',
 
     'product_details' => 'Produkt detaljer',
-    'billing_cycle' => 'Fakturering intervall',
+    'billing_cycle' => 'Betalingsintervall',
     'cancel' => 'Kanseller',
     'cancellation' => 'Kansellering av :service',
     'cancel_are_you_sure' => 'Er du sikker på at du vil avbestille denne tjenesten?',
@@ -68,9 +68,9 @@ return [
     'auto_pay_not_configured' => 'Ikke konfigurert',
 
     'no_services' => 'Ingen tjenester funnet',
-    'update_billing_agreement' => 'Oppdater faktureringsavtale',
-    'clear_billing_agreement' => 'Tøm faktureringsavtale',
-    'select_billing_agreement' => 'Velg faktureringsavtale',
+    'update_billing_agreement' => 'Oppdater betalingssavtale',
+    'clear_billing_agreement' => 'Fjern betalingsavtale',
+    'select_billing_agreement' => 'Velg betalingsavtale',
 
     'remove_payment_method' => 'Fjern betalingsmetode',
     'remove_payment_method_confirm' => 'Er du sikker på at du vil fjerne betalingsmetoden ":name" fra denne tjenesten? Tjenesten din vil ikke lenger kunne betale sine fakturaer automatisk.',
