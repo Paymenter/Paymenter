@@ -41,20 +41,20 @@ return [
         'unverified_google_account' => 'Din Discord konto er ikke bekreftet.',
         'account_not_registered' => 'Du er ikke registrert på dette nettstedet.',
         'authorization_request' => 'Autorisasjonsforespørsel',
-        'requesting_permission' => 'is requesting permission to access your account.',
-        'scopes_title' => 'This application will be able to:',
-        'authorize' => 'Authorize',
+        'requesting_permission' => 'ber om tilgang til kontoen din.',
+        'scopes_title' => 'Denne applikasjonen vil kunne:',
+        'authorize' => 'Autoriser',
     ],
 
     'reset_password' => 'Tilbakestill passord',
 
     'verify_2fa' => 'Verifiser 2FA',
     'verify' => 'Bekreft',
-    'sign_in_with_passkey' => 'Sign in with a passkey',
-    'passkey_signing_in' => 'Waiting for your passkey…',
-    'confirm_password_title' => 'Confirm your password',
-    'confirm_password_description' => 'For your security, confirm your password before managing passkeys.',
-    'confirm_password' => 'Confirm password',
+    'sign_in_with_passkey' => 'Logg inn med tilgangsnøkkel',
+    'passkey_signing_in' => 'Venter på tilgangsnøkkel…',
+    'confirm_password_title' => 'Bekreft passord',
+    'confirm_password_description' => 'For din sikkerhet, bekreft passordet ditt før du håndterer tilgangsnøkler.',
+    'confirm_password' => 'Bekreft passord',
 
     'verification' => [
         'notice' => 'Bekreft eposten din',
