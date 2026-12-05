@@ -20,7 +20,7 @@ return [
     'cancel_end_of_period' => 'Avbryt ved slutten av betalings perioden',
     'cancel_immediate_warning' => 'Når du trykker på knappen nedenfor, vil tjenesten kanselleres umiddelbart, og du vil ikke kunne bruke den lenger.',
     'cancellation_requested' => 'Avbestilling forespurt',
-    'not_cancellable' => 'This service cannot be cancelled',
+    'not_cancellable' => 'Denne tjenesten kan ikke kanselleres',
 
     'current_plan' => 'Gjeldende abonnement',
     'new_plan' => 'Nytt abonnement',
@@ -36,12 +36,12 @@ return [
     'next_step' => 'Neste trinn',
 
     'upgrade_pending' => 'Du kan ikke oppgradere mens det allerede er en oppgradering / nedgradert faktura åpen',
-    'not_upgradable' => 'This service is not upgradable.',
-    'invalid_upgrade' => 'Invalid upgrade.',
-    'upgrade_no_changes' => 'You have not changed anything. Please select a different product or change the configuration options.',
-    'upgrade_completed' => 'The upgrade has been completed.',
-    'upgrade_completed_credited' => 'The upgrade has been completed. We\'ve added the remaining amount to your account balance.',
-    'upgrade_added_to_cart' => 'The upgrade has been added to your cart. Please complete the payment to proceed.',
+    'not_upgradable' => 'Denne tjenesten kan ikke oppgraderes.',
+    'invalid_upgrade' => 'Ugyldig oppgradering.',
+    'upgrade_no_changes' => 'Du har ikke endret noe. Velg et annet produkt eller endre konfigurasjonen.',
+    'upgrade_completed' => 'Oppgraderingen er gjennomført.',
+    'upgrade_completed_credited' => 'Oppgraderingen er gjennomført. Vi har lagt til det resterende beløpet i din saldo.',
+    'upgrade_added_to_cart' => 'Oppgraderingen er lagt til i handlevognen. Vennligst fullfør betalingen for å fortsette.',
 
     'outstanding_invoice' => 'Du har en utestående faktura.',
     'view_and_pay' => 'Klikk her for å se og betale',
@@ -79,8 +79,8 @@ return [
     'label_placeholder' => 'Angi en egendefinert etikett for denne tjenesten',
     'label_modal_title' => 'Rediger tjenesteetikett',
     'update_label' => 'Oppdater etikett',
-    'label_updated' => 'Service label updated successfully',
-    'view_not_found' => 'View not found',
-    'view_load_error' => 'Got an error while trying to load the view',
+    'label_updated' => 'Tjenesteetiketten ble oppdatert',
+    'view_not_found' => 'Visning ble ikke funnet',
+    'view_load_error' => 'Det oppstod en feil under lasting av visningen',
 
 ];
