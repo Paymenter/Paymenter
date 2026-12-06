@@ -10,7 +10,7 @@ return [
     'view' => 'Vis',
 
     'product_details' => 'Produktdetaljer',
-    'billing_cycle' => 'Faktureringsintervall',
+    'billing_cycle' => 'Betalingsintervall',
     'cancel' => 'Kanseller',
     'cancellation' => 'Kansellering av :service',
     'cancel_are_you_sure' => 'Er du sikker på at du vil kansellere denne tjenesten?',
@@ -30,7 +30,7 @@ return [
     'upgrade' => 'Oppgrader',
     'upgrade_summary' => 'Oppsummering av oppgradering',
     'total_today' => 'Totalt i dag',
-    'upgrade_service' => 'Oppgrader tjenesten',
+    'upgrade_service' => 'Oppgrader Tjenesten',
     'upgrade_choose_product' => 'Velg et produkt å oppgradere til',
     'upgrade_choose_config' => 'Velg konfigurasjon for oppgraderingen',
     'next_step' => 'Neste trinn',
