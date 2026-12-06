@@ -68,6 +68,10 @@
                     },
                 });
 
+                if (error) {
+                    setLoading(false);
+                }
+
             });
 
             // Show a spinner on payment submission
