@@ -41,7 +41,7 @@ return [
     'order_error' => 'En feil oppstod under behandling av bestillingen. Prøv igjen senere.',
     'payment_method' => 'Betalingsmetode',
     'use_credits' => 'Bruk kreditt',
-    'tos' => 'Jeg samtykker til ',
-    'tos_link' => 'Vilkår for bruk',
+    'tos' => 'Jeg godtar ',
+    'tos_link' => 'vilkårene for bruk',
     'tos_required' => 'Du må godta vilkårene for bruk',
 ];
