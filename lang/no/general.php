@@ -6,7 +6,7 @@ return [
         'first_name' => 'Fornavn',
         'first_name_placeholder' => 'Ditt fornavn',
         'last_name' => 'Etternavn',
-        'last_name_placeholder' => 'Ditt etternavn',
+        'last_name_placeholder' => 'Ditt etternavn ',
         'email' => 'E-post',
         'email_placeholder' => 'Din e-postadresse',
         'phone' => 'Telefon',
