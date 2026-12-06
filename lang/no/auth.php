@@ -48,7 +48,7 @@ return [
 
     'reset_password' => 'Tilbakestill passord',
 
-    'verify_2fa' => 'Bekreft 2FA',
+    'verify_2fa' => 'Verifiser 2FA',
     'verify' => 'Bekreft',
     'sign_in_with_passkey' => 'Logg inn med tilgangsnøkkel',
     'passkey_signing_in' => 'Venter på tilgangsnøkkel…',
@@ -58,9 +58,9 @@ return [
 
     'verification' => [
         'notice' => 'Bekreft eposten din',
-        'sent' => 'En ny bekreftelseslenke er sendt til e-postadressen din.',
-        'check_your_email' => 'Før du fortsetter, må du sjekke e-posten din for en bekreftelseslenke.',
-        'not_received' => 'Hvis du ikke mottok e-posten, kan du be om en ny bekreftelses-e-post.',
-        'request_another' => 'Send bekreftelses-e-post på nytt',
+        'sent' => 'En bekreftelseslenke har blitt sendt til din e-postadresse.',
+        'check_your_email' => 'Før du fortsetter må du sjekke e-posten din for verifiseringslenken.',
+        'not_received' => 'Hvis du ikke mottok e-posten kan du be om en annen bekreftelse på e-post.',
+        'request_another' => 'Send bekreftelse på nytt',
     ],
 ];
