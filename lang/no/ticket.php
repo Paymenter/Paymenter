@@ -16,7 +16,7 @@ return [
     'selected_files' => 'Valgte filer',
     'uploading_files' => 'Laster opp filer',
     'close_ticket' => 'Avslutt henvendelse',
-    'close_ticket_confirmation' => 'Er du sikker på at du vil avslutte denne henvendelsen til kundeservice? Denne handlingen kan ikke angres.',
+    'close_ticket_confirmation' => 'Er du sikker på at du vil avslutte denne henvendelsen? Denne handlingen kan ikke angres.',
     'close_ticket_success' => 'Henvendelsen ble avsluttet.',
     'close_ticket_already_closed' => 'Denne henvendelsen er allerede avsluttet.',
 
@@ -32,7 +32,7 @@ return [
     'service' => 'Tjeneste',
     'select_service' => 'Velg tjeneste',
     'create' => 'Opprett',
-    'no_tickets' => 'Ingen kundeservice henvendelser funnet',
+    'no_tickets' => 'Ingen henvendelser funnet',
     'initial_message' => 'Første melding',
     'ticket_header' => 'Henvendelse #:id - :subject',
     'message_sent' => 'Meldingen ble sendt',
