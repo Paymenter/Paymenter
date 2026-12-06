@@ -58,7 +58,7 @@ return [
     'notifications' => [
         'account_updated' => 'Konto oppdatert.',
         'password_changed' => 'Passordet er endret.',
-        'password_incorrect' => 'Nåværende passord er feil.',
+        'password_incorrect' => 'Oppgitt passord er feil.',
         'two_factor_enabled' => 'Tofaktorautentisering er aktivert.',
         'two_factor_disabled' => 'Tofaktorautentisering er deaktivert.',
         'two_factor_code_incorrect' => 'Koden er feil.',
@@ -104,7 +104,7 @@ return [
         'pending' => 'Avventer',
     ],
     'payment_method_added' => 'Betalingsmetoden er lagt til.',
-    'payment_method_add_failed' => 'Kunne ikke legge til betalingsmetode. Prøv igjen.',
+    'payment_method_add_failed' => 'Kunne ikke legge til betalingsmetode. Vennligst prøv igjen.',
     'services_linked' => ':count tjeneste(r) tilknyttet',
     'remove' => 'Fjern',
     'remove_payment_method' => 'Fjern betalingsmetode',
