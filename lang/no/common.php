@@ -17,6 +17,6 @@ return [
     'select_multiple_tip' => 'Pro tip: Hold ned Ctrl (Windows) / Kommando (Mac) knappen for å velge flere alternativer.',
     'feature_disabled' => 'Denne funksjonen er for øyeblikket deaktivert.',
     'select' => [
-        'placeholder' => 'Vennligst velg :name',
+        'placeholder' => 'Velg :name',
     ],
 ];
