@@ -76,7 +76,7 @@ return [
 
     'no_credit' => 'Du har ingen kreditter.',
     'add_credit' => 'Legg til kreditt',
-    'credit_deposit' => 'Kredit innskudd (:currency)',
+    'credit_deposit' => 'Kreditinnskudd (:currency)',
     'max_credits_exceeded' => 'Du kan ikke overstige maksimal tillatte kreditter.',
     'unpaid_credit_invoice' => 'Du har en ubetalt faktura for kreditter. Vennligst betal fakturaen før du legger til flere kreditter.',
 
