@@ -68,7 +68,7 @@ return [
     'refund_amount_positive' => 'Refusjonsbeløpet må være større enn 0.',
     'refund_amount_exceeds_refundable' => 'Refusjonsbeløpet kan ikke overstige det refunderbare beløpet på :max.',
     'credit_refund_warning_title' => 'Refusjon av kredittinnskudd',
-    'credit_refund_warning' => "Refusjon av denne betalingen trekker ikke fra kundens kontokreditt. Trekk fra eventuell gjenværende kreditt manuelt.",
+    'credit_refund_warning' => 'Refusjon av denne betalingen trekker ikke fra kundens kontokreditt. Trekk fra eventuell gjenværende kreditt manuelt.',
     'refund_success' => 'Refusjonen er gjennomført.',
     'refund_failed' => 'Refusjonen mislyktes.',
     'refund_via_gateway' => 'Refunder via betalingsløsningen',
