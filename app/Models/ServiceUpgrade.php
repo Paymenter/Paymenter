@@ -89,13 +89,15 @@ class ServiceUpgrade extends Model implements Auditable
             'currency' => $this->service->currency,
         ], apply_exclusive_tax: true, tax: Settings::tax($this->service->user)))->price;
 
+        // The prices above are per unit, and the upgrade applies to every unit of the service
+        $total *= $this->service->quantity ?? 1;
+
         // Cap refunds to what was actually paid when coupon exists
-        if ($total < 0 && $this->service->coupon_id) {
+        if ($total < 0) {
             $total = max($total, -$this->getMaxRefundAmount());
         }
 
-        // The prices above are per unit, and the upgrade applies to every unit of the service
-        return $this->makePrice($total * ($this->service->quantity ?? 1));
+        return $this->makePrice($total);
     }
 
     protected function resolveOldItemPrice($oldItem): float
@@ -141,8 +143,10 @@ class ServiceUpgrade extends Model implements Auditable
             return 0;
         }
         $billingPeriodDays = $this->getBillingPeriodDays();
+        $today = Carbon::now()->startOfDay();
+        $expiresAt = $this->service->expires_at->copy()->startOfDay();
 
-        return min($this->service->expires_at->copy()->startOfDay()->diffInDays(Carbon::now()->startOfDay(), true), $billingPeriodDays);
+        return max(0, min($today->diffInDays($expiresAt, false), $billingPeriodDays));
     }
 
     public function getMaxRefundAmount(): float
@@ -153,7 +157,23 @@ class ServiceUpgrade extends Model implements Auditable
         }
         $billingPeriodDays = $this->getBillingPeriodDays();
         $remainingDays = $this->getRemainingDays();
-        $paidAmount = (float) $this->service->calculatePrice();
+        $item = $this->service->invoiceItems()
+            ->whereHas('invoice', fn ($query) => $query
+                ->where('status', Invoice::STATUS_PAID)
+                ->where('currency_code', $this->service->currency_code))
+            ->with(['invoice.items', 'invoice.adjustmentNotes', 'invoice.transactions'])
+            ->orderByDesc('invoice_id')
+            ->orderByDesc('id')
+            ->first();
+
+        if (!$item) {
+            return 0;
+        }
+
+        $paidAmount = max(0, min(
+            $item->total(),
+            $item->invoice->total,
+        ));
 
         return $billingPeriodDays > 0 ? ($paidAmount / $billingPeriodDays) * $remainingDays : $paidAmount;
     }
