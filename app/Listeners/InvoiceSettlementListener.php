@@ -15,15 +15,29 @@ class InvoiceSettlementListener
      */
     public function handle(AdjustmentNoteCreated|AdjustmentNoteUpdated|InvoiceTransactionCreated|InvoiceTransactionUpdated $event): void
     {
-        $invoice = match (true) {
+        $record = match (true) {
             $event instanceof AdjustmentNoteCreated,
-            $event instanceof AdjustmentNoteUpdated => $event->adjustmentNote->invoice,
-            default => $event->invoiceTransaction->invoice,
+            $event instanceof AdjustmentNoteUpdated => $event->adjustmentNote,
+            default => $event->invoiceTransaction,
         };
 
-        if ($invoice->status !== Invoice::STATUS_CANCELLED && $invoice->remaining <= 0 && $invoice->status !== Invoice::STATUS_PAID) {
-            $invoice->status = Invoice::STATUS_PAID;
-            $invoice->save();
+        // Only take the lock when the invoice appears eligible for settlement.
+        if (!$this->canSettle($record->invoice()->firstOrFail())) {
+            return;
         }
+
+        $record->getConnection()->transaction(function () use ($record) {
+            $invoice = $record->invoice()->lockForUpdate()->firstOrFail();
+
+            if ($this->canSettle($invoice)) {
+                $invoice->status = Invoice::STATUS_PAID;
+                $invoice->save();
+            }
+        });
+    }
+
+    private function canSettle(Invoice $invoice): bool
+    {
+        return $invoice->status !== Invoice::STATUS_PAID && $invoice->status !== Invoice::STATUS_CANCELLED && $invoice->remaining <= 0;
     }
 }
