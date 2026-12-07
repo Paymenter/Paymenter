@@ -18,39 +18,42 @@ use Tests\TestCase;
 
 class CronjobCurrentStateTest extends TestCase
 {
+    private bool $candidateReadFired = false;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         // No wrapping test transaction: payments must really commit.
-        $this->artisan('migrate:fresh', ['--seed' => true]);
         RefreshDatabaseState::$migrated = false;
+        $this->artisan('migrate:fresh', ['--seed' => true])->assertExitCode(0);
+
+        $this->freezeTime();
+        config([
+            'settings.cronjob_invoice' => 7,
+            'settings.cronjob_order_cancel' => 7,
+            'settings.cronjob_order_suspend' => 2,
+            'settings.cronjob_order_terminate' => 14,
+        ]);
+        Queue::fake();
     }
 
     public function test_payment_committed_after_renewal_candidate_read_prevents_duplicate_invoice(): void
     {
-        [$service, $invoice] = $this->createServiceInvoice('active', 2);
-        $invoice->delete();
-        Queue::fake();
+        $service = $this->createService('active', 2);
         $nextDueDate = $service->calculateNextDueDate()->toDateString();
-        $paidInvoiceId = null;
 
-        $paid = $this->afterCandidateRead('services', 'active', function () use ($service, &$paidInvoiceId) {
-            $invoice = $this->createInvoice($service);
-            $paidInvoiceId = $invoice->id;
-            $this->pay($invoice->id);
-        });
+        $this->afterCandidateRead('services', 'active', fn () => $this->pay($this->createInvoice($service)->id));
 
         $this->artisan('app:cron-job')->assertExitCode(0);
 
-        $this->assertTrue($paid());
+        $this->assertTrue($this->candidateReadFired);
         $this->assertSame(1, $service->invoices()->count());
         $this->assertSame($nextDueDate, $service->fresh()->expires_at->toDateString());
-        $this->assertPaidWithoutNote(Invoice::findOrFail($paidInvoiceId));
+        $this->assertPaidWithoutNote($service->invoices()->sole());
         $this->assertSame('active', $service->fresh()->status);
         $this->assertSame(10, $service->product->fresh()->stock);
-        Queue::assertNotPushed(SuspendJob::class);
-        Queue::assertNotPushed(TerminateJob::class);
+        $this->assertNoServiceJobs();
     }
 
     public static function serviceEffects(): array
@@ -59,27 +62,33 @@ class CronjobCurrentStateTest extends TestCase
             'cancel unpaid order' => ['pending', null, 'pending'],
             'suspend overdue service' => ['active', -3, 'suspend_hold_until'],
             'terminate overdue service' => ['suspended', -15, 'suspended'],
+            'cancel unpaid order after independent commit' => ['pending', null, 'pending', true],
         ];
     }
 
     #[DataProvider('serviceEffects')]
-    public function test_payment_committed_after_candidate_read_prevents_service_effect(string $status, ?int $days, string $marker): void
+    public function test_payment_after_candidate_read_prevents_service_effect(string $status, ?int $days, string $marker, bool $independent = false): void
     {
-        [$service, $invoice] = $this->createServiceInvoice($status, $days);
+        if ($independent && DB::getDriverName() === 'sqlite') {
+            $this->markTestSkipped('SQLite does not support concurrent writes during a read transaction.');
+        }
+
+        $service = $this->createService($status, $days);
+        $invoice = $this->createInvoice($service);
         $nextDueDate = $service->calculateNextDueDate()->toDateString();
 
-        Queue::fake();
-        $paid = $this->afterCandidateRead('services', $marker, fn () => $this->pay($invoice->id));
+        $this->afterCandidateRead('services', $marker, fn () => $independent
+            ? $this->payOnAnotherConnection($invoice->id)
+            : $this->pay($invoice->id));
 
         $this->artisan('app:cron-job')->assertExitCode(0);
 
-        $this->assertTrue($paid());
+        $this->assertTrue($this->candidateReadFired);
         $this->assertSame('active', $service->fresh()->status);
         $this->assertSame($nextDueDate, $service->fresh()->expires_at->toDateString());
         $this->assertSame(10, $service->product->fresh()->stock);
         $this->assertPaidWithoutNote($invoice);
-        Queue::assertNotPushed(SuspendJob::class);
-        Queue::assertNotPushed(TerminateJob::class);
+        $this->assertNoServiceJobs();
     }
 
     public static function upgradeEffects(): array
@@ -90,7 +99,8 @@ class CronjobCurrentStateTest extends TestCase
     #[DataProvider('upgradeEffects')]
     public function test_payment_committed_after_upgrade_read_prevents_upgrade_effect(int $days): void
     {
-        [$service, $invoice] = $this->createServiceInvoice('active', $days);
+        $service = $this->createService('active', $days);
+        $invoice = $this->createInvoice($service);
         $target = $this->createProduct(['stock' => 10]);
         $upgrade = ServiceUpgrade::create([
             'service_id' => $service->id,
@@ -105,56 +115,24 @@ class CronjobCurrentStateTest extends TestCase
         ]);
 
         config(['settings.cronjob_invoice' => -30]);
-        Queue::fake();
-        $paid = $this->afterCandidateRead('service_upgrades', 'pending', fn () => $this->pay($invoice->id));
+        $this->afterCandidateRead('service_upgrades', 'pending', fn () => $this->pay($invoice->id));
 
         $this->artisan('app:cron-job')->assertExitCode(0);
 
-        $this->assertTrue($paid());
+        $this->assertTrue($this->candidateReadFired);
         $this->assertSame('completed', $upgrade->fresh()->status);
         $this->assertSame('active', $service->fresh()->status);
         $this->assertEquals($target->product->id, $service->fresh()->product_id);
         $this->assertSame(9, $target->product->fresh()->stock);
         $this->assertPaidWithoutNote($invoice);
-        Queue::assertNotPushed(SuspendJob::class);
-        Queue::assertNotPushed(TerminateJob::class);
+        $this->assertNoServiceJobs();
     }
 
-    public function test_payment_on_another_connection_is_visible_to_candidate_recheck(): void
-    {
-        if (DB::getDriverName() === 'sqlite') {
-            $this->markTestSkipped('SQLite does not support concurrent writes during a read transaction.');
-        }
-
-        [$service, $invoice] = $this->createServiceInvoice('pending', null);
-        $connection = DB::getDefaultConnection();
-        config(['database.connections.writer' => config('database.connections.' . $connection)]);
-        Queue::fake();
-
-        $paid = $this->afterCandidateRead('services', 'pending', function () use ($connection, $invoice) {
-            DB::setDefaultConnection('writer');
-            try {
-                $this->pay($invoice->id);
-            } finally {
-                DB::setDefaultConnection($connection);
-                DB::purge('writer');
-            }
-        });
-
-        $this->artisan('app:cron-job')->assertExitCode(0);
-
-        $this->assertTrue($paid());
-        $this->assertSame('active', $service->fresh()->status);
-        $this->assertSame(10, $service->product->fresh()->stock);
-        $this->assertPaidWithoutNote($invoice);
-        Queue::assertNotPushed(SuspendJob::class);
-        Queue::assertNotPushed(TerminateJob::class);
-    }
-
-    private function createServiceInvoice(string $status, ?int $days): array
+    private function createService(string $status, ?int $days): Service
     {
         $product = $this->createProduct(['stock' => 10]);
-        $service = Service::factory()->create([
+
+        return Service::factory()->create([
             'user_id' => User::factory()->create()->id,
             'product_id' => $product->product->id,
             'plan_id' => $product->plan->id,
@@ -163,8 +141,6 @@ class CronjobCurrentStateTest extends TestCase
             'created_at' => now()->subDays(8),
             'price' => 10,
         ]);
-
-        return [$service, $this->createInvoice($service)];
     }
 
     private function createInvoice(Service $service): Invoice
@@ -196,6 +172,25 @@ class CronjobCurrentStateTest extends TestCase
         });
     }
 
+    private function payOnAnotherConnection(int $invoiceId): void
+    {
+        $connection = DB::getDefaultConnection();
+        config(['database.connections.writer' => config('database.connections.' . $connection)]);
+        DB::setDefaultConnection('writer');
+        try {
+            $this->pay($invoiceId);
+        } finally {
+            DB::setDefaultConnection($connection);
+            DB::purge('writer');
+        }
+    }
+
+    private function assertNoServiceJobs(): void
+    {
+        Queue::assertNotPushed(SuspendJob::class);
+        Queue::assertNotPushed(TerminateJob::class);
+    }
+
     private function assertPaidWithoutNote(Invoice $invoice): void
     {
         $this->assertSame('paid', $invoice->fresh()->status);
@@ -203,24 +198,19 @@ class CronjobCurrentStateTest extends TestCase
         $this->assertEquals(10, $invoice->fresh()->total);
     }
 
-    private function afterCandidateRead(string $table, string $marker, callable $write): callable
+    private function afterCandidateRead(string $table, string $marker, callable $write): void
     {
         $connection = DB::getDefaultConnection();
-        $finished = false;
-        DB::listen(function (QueryExecuted $query) use ($table, $marker, $write, $connection, &$finished) {
+        DB::listen(function (QueryExecuted $query) use ($table, $marker, $write, $connection) {
             $sql = str_replace(['`', '"'], '', $query->sql);
-            if ($finished || $query->connectionName !== $connection || !str_starts_with($sql, "select * from {$table} ") ||
+            if ($this->candidateReadFired || $query->connectionName !== $connection || !str_starts_with($sql, "select * from {$table} ") ||
                 (!str_contains($sql, $marker) && !in_array($marker, $query->bindings, true))) {
                 return;
             }
 
             // QueryExecuted fires after the candidate SELECT, but before its results are acted on.
-            $finished = true;
+            $this->candidateReadFired = true;
             $write();
         });
-
-        return function () use (&$finished) {
-            return $finished;
-        };
     }
 }
