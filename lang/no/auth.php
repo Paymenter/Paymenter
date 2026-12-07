@@ -38,7 +38,8 @@ return [
 
     'oauth' => [
         'unverified_discord_account' => 'Discord-kontoen din er ikke bekreftet.',
-        'unverified_google_account' => 'Din Discord konto er ikke bekreftet.',
+        'unverified_google_account' => 'Din Google-
+konto er ikke bekreftet.',
         'account_not_registered' => 'Du er ikke registrert på dette nettstedet.',
         'authorization_request' => 'Autorisasjonsforespørsel',
         'requesting_permission' => 'ber om tilgang til kontoen din.',
