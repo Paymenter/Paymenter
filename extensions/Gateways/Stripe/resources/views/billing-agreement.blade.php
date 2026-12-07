@@ -12,80 +12,95 @@
 </form>
 @script
 <script>
-    const script = document.createElement('script');
+    const initStripe = () => {
+        const stripe = Stripe(@js($stripePublishableKey));
+
+        const options = {
+            clientSecret: @js($intent->client_secret),
+            appearance: {
+                theme: 'night'
+            },
+        };
+
+        const paymentElementOptions = {
+            layout: {
+                type: 'accordion',
+                defaultCollapsed: false,
+                radios: false,
+                spacedAccordionItems: true
+            },
+            defaultValues: {
+                billingDetails: {
+                    name: @js(auth()->user()?->name ?? ''),
+                    email: @js(auth()->user()?->email ?? ''),
+                }
+            }
+        };
+
+        const elements = stripe.elements(options);
+        const paymentElement = elements.create('payment', paymentElementOptions);
+        paymentElement.mount('#payment-element');
+
+        const form = document.getElementById('payment-form');
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            setLoading(true);
+
+            const { error } = await stripe.confirmSetup({
+                elements,
+                confirmParams: {
+                    return_url: @js(route('extensions.gateways.stripe.setup-agreement')),
+                },
+            });
+
+            if (error) {
+                if (error.type === 'card_error' || error.type === 'validation_error') {
+                    showMessage(error.message);
+                } else {
+                    showMessage('An unexpected error occurred.');
+                }
+            }
+
+            setLoading(false);
+        });
+
+        function showMessage(messageText) {
+            const messageContainer = document.querySelector('#error-message');
+
+            messageContainer.classList.remove('hidden');
+            messageContainer.textContent = messageText;
+
+            setTimeout(function() {
+                messageContainer.classList.add('hidden');
+                messageContainer.textContent = '';
+            }, 4000);
+        }
+
+        function setLoading(isLoading) {
+            const submit = document.querySelector('#submit');
+            if (isLoading) {
+                submit.disabled = true;
+                submit.classList.add('hidden');
+            } else {
+                submit.disabled = false;
+                submit.classList.remove('hidden');
+            }
+        }
+
+        $wire.on('invoice.payment.cancelled', () => {
+            paymentElement.destroy();
+        });
+    };
+
+    if (window.Stripe) {
+        initStripe();
+    } else {
+        const script = document.createElement('script');
         script.src = 'https://js.stripe.com/v3/';
         script.async = true;
+        script.onload = initStripe;
         document.body.appendChild(script);
-        script.onload = () => {
-
-            var stripe = Stripe(
-                "{{ $stripePublishableKey }}"
-            );
-
-            const type = '{{ $type }}';
-
-            const options = {
-                clientSecret: '{{ $intent->client_secret }}',
-                appearance: {
-                    theme: 'night'
-                },
-            };
-
-            const paymentElementOptions = {
-                layout: {
-                    type: 'accordion',
-                    defaultCollapsed: false,
-                    radios: false,
-                    spacedAccordionItems: true
-                },
-                defaultValues: {
-                    billingDetails: {
-                        name: "{{ auth()->user()->name }}",
-                        email: "{{ auth()->user()->email }}",
-                    }
-                }
-            }
-
-            // Set up Stripe.js and Elements to use in checkout form, passing the client secret obtained in a previous step
-            const elements = stripe.elements(options);
-            const paymentElement = elements.create('payment', paymentElementOptions);
-            paymentElement.mount('#payment-element');
-
-            const form = document.getElementById('payment-form');
-
-            form.addEventListener('submit', async (event) => {
-                event.preventDefault();
-                setLoading(true);
-                
-                var error;
-
-                var {
-                    error
-                } = await stripe.confirmSetup({
-                    elements,
-                    confirmParams: {
-                        return_url: '{{ route('extensions.gateways.stripe.setup-agreement') }}',
-                    },
-                });
-
-            });
-
-            // Show a spinner on payment submission
-            function setLoading(isLoading) {
-                if (isLoading) {
-                    // Disable the button and show a spinner
-                    document.querySelector("#submit").disabled = true;
-                    document.querySelector("#submit").classList.add("hidden");
-                } else {
-                    document.querySelector("#submit").disabled = false;
-                    document.querySelector("#submit").classList.remove("hidden");
-                }
-            }
-
-            $wire.on('invoice.payment.cancelled', () => {
-                // destroy the payment element
-                paymentElement.destroy();
-            });
-        };
+    }
 </script>
 @endscript
