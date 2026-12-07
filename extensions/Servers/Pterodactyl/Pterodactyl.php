@@ -96,14 +96,16 @@ class Pterodactyl extends Server
         }
 
         $eggList = [];
-        if (count($nestList) > 0 && isset($values['nest_id']) && $values['nest_id'] !== '') {
+        if (count($nestList) > 0) {
             // Pterodactyl V1
-            try {
-                $eggs = $this->request('/api/application/nests/' . $values['nest_id'] . '/eggs');
-                foreach ($eggs['data'] as $egg) {
-                    $eggList[$egg['attributes']['id']] = $egg['attributes']['name'];
+            if (isset($values['nest_id']) && $values['nest_id'] !== '') {
+                try {
+                    $eggs = $this->request('/api/application/nests/' . $values['nest_id'] . '/eggs');
+                    foreach ($eggs['data'] as $egg) {
+                        $eggList[$egg['attributes']['id']] = $egg['attributes']['name'];
+                    }
+                } catch (Exception $e) {
                 }
-            } catch (Exception $e) {
             }
         } else {
             // Pterodactyl V2
