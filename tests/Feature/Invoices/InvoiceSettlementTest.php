@@ -20,12 +20,12 @@ class InvoiceSettlementTest extends TestCase
     {
         parent::setUp();
 
-        // Independent receipt commits cannot run inside RefreshDatabase's test transaction.
+        // Independent payment commits cannot run inside RefreshDatabase's test transaction.
         $this->artisan('migrate:fresh', ['--seed' => true])->assertSuccessful();
         RefreshDatabaseState::$migrated = false;
     }
 
-    public function test_two_receipts_do_not_renew_a_service_twice(): void
+    public function test_two_payments_do_not_renew_a_service_twice(): void
     {
         $product = $this->createProduct();
         $service = Service::factory()->create([
@@ -61,7 +61,7 @@ class InvoiceSettlementTest extends TestCase
 
         $connection = DB::getDefaultConnection();
         DB::listen(function (QueryExecuted $query) use ($connection, $recordOtherPayment, &$otherPaymentRecorded) {
-            // Interleave the other receipt only if the invoice read is not protected.
+            // Interleave the other payment only if the invoice read is not protected.
             $sql = str_replace(['"', '`'], '', $query->sql);
             $locked = str_ends_with($sql, 'for update')
                 || ($query->connection->getDriverName() === 'sqlite' && $query->connection->transactionLevel() > 0);
