@@ -32,6 +32,11 @@ class AdminApi
             abort(403, 'You do not have permission to access this resource.');
         }
 
+        // A key stops working once the admin who created it loses full access
+        if ($token->user_id !== null && !$token->user?->hasPermission('*')) {
+            abort(403, 'You do not have permission to access this resource.');
+        }
+
         $token->last_used_at = now();
         $token->saveQuietly();
 
