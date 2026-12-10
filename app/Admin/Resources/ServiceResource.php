@@ -12,6 +12,7 @@ use App\Admin\Resources\ServiceResource\RelationManagers\ConfigOptionsRelationMa
 use App\Admin\Resources\ServiceResource\RelationManagers\InvoicesRelationManager;
 use App\Helpers\ExtensionHelper;
 use App\Models\Currency;
+use App\Models\Plan;
 use App\Models\Product;
 use App\Models\Service;
 use Filament\Actions\Action;
@@ -96,7 +97,7 @@ class ServiceResource extends Resource
                     ->placeholder('Enter the quantity'),
                 DatePicker::make('expires_at')
                     ->label('Expires At')
-                    ->required(fn (Get $get) => $get('plan')?->type != 'one-time' && $get('plan')?->type != 'free' && $get('status') !== 'pending')
+                    ->required(fn (Get $get) => !in_array(Plan::find($get('plan_id'))?->type, ['one-time', 'free']) && $get('status') !== 'pending')
                     ->placeholder('Select the expiration date'),
                 DatePicker::make('suspend_hold_until')
                     ->label('Do Not Suspend Until')
