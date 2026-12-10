@@ -17,6 +17,7 @@ use App\Models\Ticket;
 use App\Services\Service\RenewServiceService;
 use Exception;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 
@@ -45,12 +46,11 @@ class CronJob extends Command
     {
         Config::set('audit.console', true);
 
-        DB::beginTransaction();
-
         try {
             // Send invoices if due date is x days away
             $this->runCronJob('invoices_created', function ($number = 0) {
-                Service::where('status', 'active')->where('expires_at', '<', now()->addDays((int) config('settings.cronjob_invoice', 7)))->get()->each(function ($service) use (&$number) {
+                $services = Service::where('status', 'active')->where('expires_at', '<', now()->addDays((int) config('settings.cronjob_invoice', 7)));
+                $this->eachCandidate($services, function ($service) use (&$number) {
                     // Does the service have already a pending invoice?
                     if ($service->invoices()->where('status', 'pending')->exists() || $service->cancellation()->exists()) {
                         return;
@@ -123,9 +123,10 @@ class CronJob extends Command
 
             $this->runCronJob('orders_cancelled', function ($number = 0) {
                 // Cancel services if first invoice is not paid after x days
-                Service::where('status', 'pending')->whereDoesntHave('invoices', function ($query) {
+                $services = Service::where('status', 'pending')->whereDoesntHave('invoices', function ($query) {
                     $query->where('status', 'paid');
-                })->where('created_at', '<', now()->subDays((int) config('settings.cronjob_order_cancel', 7)))->get()->each(function ($service) use (&$number) {
+                })->where('created_at', '<', now()->subDays((int) config('settings.cronjob_order_cancel', 7)));
+                $this->eachCandidate($services, function ($service) use (&$number) {
                     $service->invoices()->where('status', 'pending')->get()->each(function ($invoice) {
                         $invoice->update(['status' => 'cancelled']);
                     });
@@ -144,7 +145,8 @@ class CronJob extends Command
 
             $this->runCronJob('upgrade_invoices_updated', function ($number = 0) {
                 // Update pending upgrade invoices
-                ServiceUpgrade::where('status', 'pending')->get()->each(function ($upgrade) use (&$number) {
+                $upgrades = ServiceUpgrade::where('status', 'pending');
+                $this->eachCandidate($upgrades, function ($upgrade) use (&$number) {
                     if ($upgrade->service->expires_at < now()) {
                         $upgrade->update(['status' => 'cancelled']);
                         // Somehow people manage to have an upgrade without an invoice
@@ -173,17 +175,17 @@ class CronJob extends Command
 
             $this->runCronJob('services_suspended', function ($number = 0) {
                 // Suspend orders if due date is overdue for x days
-                Service::where('status', 'active')
+                $services = Service::where('status', 'active')
                     ->where('expires_at', '<', now()->subDays((int) config('settings.cronjob_order_suspend', 2)))
                     ->where(function ($query) {
                         $query->whereNull('suspend_hold_until')->orWhere('suspend_hold_until', '<', now());
-                    })
-                    ->get()->each(function ($service) use (&$number) {
-                        SuspendJob::dispatch($service);
-
-                        $service->update(['status' => 'suspended']);
-                        $number++;
                     });
+                $this->eachCandidate($services, function ($service) use (&$number) {
+                    SuspendJob::dispatch($service);
+
+                    $service->update(['status' => 'suspended']);
+                    $number++;
+                });
 
                 return $number;
             });
@@ -191,7 +193,8 @@ class CronJob extends Command
             $this->runCronJob('services_terminated', function ($number = 0) {
                 // Terminate orders if due date is overdue for x days
                 // eachById: each() pages by offset, and every cancelled service drops out of the next page
-                Service::where('status', 'suspended')->where('expires_at', '<', now()->subDays((int) config('settings.cronjob_order_terminate', 14)))->eachById(function ($service) use (&$number) {
+                $services = Service::where('status', 'suspended')->where('expires_at', '<', now()->subDays((int) config('settings.cronjob_order_terminate', 14)));
+                $this->eachCandidate($services, function ($service) use (&$number) {
                     TerminateJob::dispatch($service);
 
                     $service->update(['status' => 'cancelled']);
@@ -205,7 +208,7 @@ class CronJob extends Command
                     }
 
                     $number++;
-                });
+                }, byId: true);
 
                 return $number;
             });
@@ -232,8 +235,6 @@ class CronJob extends Command
             });
 
         } catch (Exception $e) {
-            DB::rollBack();
-
             NotificationHelper::sendSystemEmailNotification('Cron Job Error', <<<HTML
                 An error occurred while running the cron job:<br>
                 <pre>{$e->getMessage()}.</pre><br>
@@ -242,8 +243,6 @@ class CronJob extends Command
 
             throw $e;
         }
-
-        DB::commit();
 
         Setting::updateOrCreate(
             ['key' => 'last_cron_run', 'settingable_type' => CronStat::class],
@@ -265,6 +264,25 @@ class CronJob extends Command
         $this->info('Checking for updates...');
 
         $this->call(CheckForUpdates::class);
+    }
+
+    private function eachCandidate(Builder $query, callable $callback, bool $byId = false): void
+    {
+        $process = function ($candidate) use ($query, $callback) {
+            DB::transaction(function () use ($query, $callback, $candidate) {
+                // Recheck eligibility under a lock before reading related data.
+                $current = (clone $query)->lockForUpdate()->find($candidate->getKey());
+                if ($current) {
+                    $callback($current);
+                }
+            });
+        };
+
+        if ($byId) {
+            $query->eachById($process);
+        } else {
+            $query->get()->each($process);
+        }
     }
 
     private function payInvoiceWithCredits(Invoice $invoice): void
