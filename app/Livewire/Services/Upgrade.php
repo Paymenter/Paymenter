@@ -160,7 +160,7 @@ class Upgrade extends Component
             $service = Service::where('id', $this->service->id)->lockForUpdate()->first();
 
             // Validate upgradable again after locking the service
-            if ($service->upgrade()->where('status', ServiceUpgrade::STATUS_PENDING)->count() != 0) {
+            if (!$service->upgradable) {
                 DB::rollBack();
                 $this->notify(__('services.not_upgradable'), 'error', true);
 
