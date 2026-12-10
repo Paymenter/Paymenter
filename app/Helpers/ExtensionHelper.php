@@ -486,6 +486,13 @@ class ExtensionHelper
                 ]);
             }
 
+            // Gateways can deliver webhooks out of order. A late processing or failed event
+            // must not move a transaction that already succeeded back to an unpaid state.
+            $existing = $invoice->transactions()->where('transaction_id', $transactionId)->first();
+            if ($existing && $existing->status === InvoiceTransactionStatus::Succeeded && $status !== InvoiceTransactionStatus::Succeeded) {
+                return $existing;
+            }
+
             $updateData = [
                 'gateway_id' => $gateway?->id,
                 'amount' => $amount,
