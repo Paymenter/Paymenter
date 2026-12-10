@@ -81,7 +81,7 @@ class ProductResource extends Resource
                                 ])->default('separated')
                                     ->required(),
                                 Textarea::make('email_template')
-                                    ->hint('This snippet will be used in the email template.')
+                                    ->hint('This snippet will be used in the email template. Supports markdown and placeholders such as {{ $service->product->name }}.')
                                     ->nullable(),
                                 Checkbox::make('hidden')
                                     ->label('Hide product')
