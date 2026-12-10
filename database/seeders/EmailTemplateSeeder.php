@@ -152,7 +152,7 @@ class EmailTemplateSeeder extends Seeder
 
                 @isset($service->product->email_template)
                 **Service information**  
-                {!! Str::markdown(Illuminate\View\Compilers\BladeCompiler::render($service->product->email_template, get_defined_vars()['__data'])) !!}
+                {!! Str::markdown(App\Support\Placeholders::fill($service->product->email_template, get_defined_vars()['__data'])) !!}
                 @endisset
                 HTML,
             'in_app_title' => 'Service activated',
