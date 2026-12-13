@@ -12,6 +12,7 @@ use Livewire\Attributes\Url;
 
 class Show extends Component
 {
+    #[Locked]
     public Service $service;
 
     #[Locked]
