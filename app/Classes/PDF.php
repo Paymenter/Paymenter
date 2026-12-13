@@ -22,7 +22,7 @@ class PDF
         }
 
         // Fall back to default PDF generation
-        return DomPDF::loadView('pdf.invoice', ['invoice' => $invoice]);
+        return self::defaultInvoice($invoice);
     }
 
     private static function processPdfFromEvent(GeneratePdf $event)
@@ -43,6 +43,13 @@ class PDF
         }
 
         // This shouldn't happen, but fallback just in case
-        return DomPDF::loadView('pdf.invoice', ['invoice' => $event->invoice]);
+        return self::defaultInvoice($event->invoice);
+    }
+
+    private static function defaultInvoice(Invoice $invoice)
+    {
+        // A character the core PDF fonts lack (₱, ₹, Cyrillic, ...) makes DomPDF embed DejaVu Sans whole, ~430 KB per weight
+        return DomPDF::loadView('pdf.invoice', ['invoice' => $invoice])
+            ->setOption('enable_font_subsetting', true);
     }
 }
