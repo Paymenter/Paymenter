@@ -114,11 +114,33 @@ class Service extends Model implements Auditable
             );
         }
         $date = $this->expires_at ?? now();
-        $endDate = $date->copy()->{'add' . ucfirst($this->plan->billing_unit) . 's'}($this->plan->billing_period);
+        $endDate = $this->advanceBillingPeriod($date);
 
         return Attribute::make(
             get: fn () => $this->product->name . ' (' . $date->format('M d, Y') . ' - ' . $endDate->format('M d, Y') . ')'
         );
+    }
+
+    /**
+     * Move a date forward by one billing period.
+     *
+     * Carbon's addMonths() and addYears() overflow, so a service that expires on
+     * Jan 31 renews on Mar 3: the customer is billed for a period they were not
+     * given and the due date drifts forward on every renewal. Clamping to the
+     * last day of the month keeps the period the length the customer paid for.
+     */
+    public function advanceBillingPeriod($date)
+    {
+        $period = (int) $this->plan->billing_period;
+
+        return match ($this->plan->billing_unit) {
+            'hour' => $date->copy()->addHours($period),
+            'day' => $date->copy()->addDays($period),
+            'week' => $date->copy()->addWeeks($period),
+            'month' => $date->copy()->addMonthsNoOverflow($period),
+            'year' => $date->copy()->addYearsNoOverflow($period),
+            default => $date->copy()->addMonthsNoOverflow($period),
+        };
     }
 
     /**
@@ -136,7 +158,7 @@ class Service extends Model implements Auditable
             $date = $this->expires_at;
         }
 
-        return $date->{'add' . ucfirst($this->plan->billing_unit) . 's'}($this->plan->billing_period);
+        return $this->advanceBillingPeriod($date);
     }
 
     /**
