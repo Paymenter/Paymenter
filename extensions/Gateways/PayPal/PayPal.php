@@ -106,7 +106,7 @@ class PayPal extends Gateway
     public function charge(Invoice $invoice, $total, BillingAgreement $billingAgreement)
     {
         $url = $this->config('test_mode') ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
-        $result = $this->request('post', $url . '/v2/checkout/orders', [
+        $order = $this->request('post', $url . '/v2/checkout/orders', [
             'intent' => 'CAPTURE',
             'purchase_units' => [
                 [
@@ -123,6 +123,27 @@ class PayPal extends Gateway
                 ],
             ],
         ]);
+
+        if (!isset($order->id)) {
+            return false;
+        }
+
+        // creating a CAPTURE order only authorises it, the money moves on capture
+        $response = $this->request('post', $url . '/v2/checkout/orders/' . $order->id . '/capture', []);
+
+        $capture = $response->purchase_units[0]->payments->captures[0] ?? null;
+
+        if (($response->status ?? null) !== 'COMPLETED' || $capture === null) {
+            return false;
+        }
+
+        ExtensionHelper::addPayment(
+            $invoice,
+            'PayPal',
+            $capture->amount->value,
+            $capture->seller_receivable_breakdown->paypal_fee->value ?? null,
+            $capture->id
+        );
 
         return true;
     }
