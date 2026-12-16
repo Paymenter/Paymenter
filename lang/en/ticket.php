@@ -39,4 +39,12 @@ return [
     'closing_disabled' => 'Closing tickets is disabled.',
     'rate_limit_create' => 'Too many ticket creation attempts. Please try again in :seconds seconds.',
     'rate_limit_message' => 'Too many message attempts. Please try again in :seconds seconds.',
+    'search_placeholder' => 'Search tickets by subject, department or #ID...',
+    'clear_search' => 'Clear search',
+    'all_statuses' => 'All',
+    'statuses' => [
+        'open' => 'Open',
+        'replied' => 'Replied',
+        'closed' => 'Closed',
+    ],
 ];

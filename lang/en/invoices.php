@@ -82,5 +82,14 @@ return [
     'payment_processing_failed' => 'Could not process payment. Please try again or use a different payment method.',
     'payment_failed' => 'Payment failed. Please try again or use a different payment method.',
     'invoice_paid' => 'The invoice has been paid.',
+    'search_placeholder' => 'Search invoice number or item...',
+    'clear_search' => 'Clear search',
+    'filters' => 'Filters',
+    'all_statuses' => 'All Statuses',
+    'pending' => 'Pending',
+    'cancelled' => 'Cancelled',
+    'issued_from' => 'Issued From',
+    'issued_until' => 'Issued Until',
+    'clear_filters' => 'Clear Filters',
 
 ];

@@ -73,5 +73,8 @@ return [
     'label_placeholder' => 'Geben Sie eine benutzerdefinierte Bezeichnung für diesen Dienst ein',
     'label_modal_title' => 'Dienstleistungsbezeichnung bearbeiten',
     'update_label' => 'Bezeichnung aktualisieren',
+    'search_placeholder' => 'Dienst nach Name oder #ID suchen...',
+    'clear_search' => 'Suche leeren',
+    'all_statuses' => 'Alle',
 
 ];

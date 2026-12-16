@@ -71,5 +71,14 @@ return [
     'refund_failed' => 'Refund failed.',
     'refund_via_gateway' => 'Refund via Payment Gateway',
     'deleted_user' => 'Deleted User',
+    'search_placeholder' => 'Rechnungsnummer (z. B. RE-2026-...) oder Artikel suchen...',
+    'clear_search' => 'Suche leeren',
+    'filters' => 'Filter',
+    'all_statuses' => 'Alle Status',
+    'pending' => 'Ausstehend',
+    'cancelled' => 'Storniert',
+    'issued_from' => 'Ausgestellt ab',
+    'issued_until' => 'Ausgestellt bis',
+    'clear_filters' => 'Filter zurücksetzen',
 
 ];

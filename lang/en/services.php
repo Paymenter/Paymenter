@@ -82,5 +82,8 @@ return [
     'label_updated' => 'Service label updated successfully',
     'view_not_found' => 'View not found',
     'view_load_error' => 'Got an error while trying to load the view',
+    'search_placeholder' => 'Search services by name or #ID...',
+    'clear_search' => 'Clear search',
+    'all_statuses' => 'All',
 
 ];

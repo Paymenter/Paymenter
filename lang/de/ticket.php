@@ -33,4 +33,12 @@ return [
     'select_service' => 'Dienst wählen',
     'create' => 'Erstellen',
     'no_tickets' => 'Keine Tickets gefunden',
+    'search_placeholder' => 'Ticket nach Betreff, Abteilung oder #ID suchen...',
+    'clear_search' => 'Suche leeren',
+    'all_statuses' => 'Alle',
+    'statuses' => [
+        'open' => 'Offen',
+        'replied' => 'Beantwortet',
+        'closed' => 'Geschlossen',
+    ],
 ];
