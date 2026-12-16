@@ -6,8 +6,10 @@ use App\Classes\Price;
 use App\Enums\InvoiceTransactionStatus;
 use App\Observers\InvoiceTransactionObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Collection;
 use OwenIt\Auditing\Contracts\Auditable;
 
 #[ObservedBy([InvoiceTransactionObserver::class])]
@@ -41,6 +43,32 @@ class InvoiceTransaction extends Model implements Auditable
     public function gateway()
     {
         return $this->belongsTo(Gateway::class);
+    }
+
+    /**
+     * Payments that count as revenue, optionally only those in one currency.
+     */
+    public function scopeRevenue(Builder $query, ?string $currency = null): void
+    {
+        $query
+            ->where('status', InvoiceTransactionStatus::Succeeded)
+            ->where('is_credit_transaction', false)
+            ->when($currency, fn (Builder $query) => $query->whereRelation('invoice', 'currency_code', $currency));
+    }
+
+    /**
+     * Codes of the currencies that have revenue, the default currency first.
+     *
+     * @return Collection<int, string>
+     */
+    public static function revenueCurrencies(): Collection
+    {
+        return Invoice::whereHas('transactions', fn (Builder $query) => $query->revenue())
+            ->distinct()
+            ->orderBy('currency_code')
+            ->pluck('currency_code')
+            ->sortBy(fn (string $code) => $code !== config('settings.default_currency'))
+            ->values();
     }
 
     /**
