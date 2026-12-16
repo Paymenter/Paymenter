@@ -28,6 +28,17 @@
     background-color: hsl(var(--color-background));
 }
 
+/* Filament stacks the filter button of a chart under its period select, and still renders it when hidden */
+.fi-wi-chart .fi-section-header-after-ctn:has(> .fi-dropdown) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.fi-wi-chart .fi-wi-chart-filter.fi-dropdown:has(.fi-dropdown-trigger [hidden]) {
+    display: none;
+}
+
 /*
 .fi-sidebar .fi-sidebar-item-label {
     color: hsl(var(--color-muted));
