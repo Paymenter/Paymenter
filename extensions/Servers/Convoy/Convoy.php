@@ -208,6 +208,10 @@ class Convoy extends Server
 
     public function getOrCreateUser($user)
     {
+        if (!$user->hasVerifiedEmail()) {
+            throw new Exception('Please verify your email address before using Convoy.');
+        }
+
         $users = $this->request('users', data: ['filter[email]' => $user->email]);
 
         if (count($users['data']) > 0) {
