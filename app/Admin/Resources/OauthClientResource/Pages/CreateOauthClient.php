@@ -10,7 +10,7 @@ use Illuminate\Support\Js;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
-use phpseclib3\Crypt\RSA;
+use phpseclib4\Crypt\RSA;
 
 class CreateOauthClient extends CreateRecord
 {
