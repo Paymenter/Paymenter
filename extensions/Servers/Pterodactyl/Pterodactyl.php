@@ -309,20 +309,7 @@ class Pterodactyl extends Server
         }
 
         $orderUser = $service->user;
-        // Get the user id if one already exists...
-        $user = $this->request('/api/application/users', 'get', ['filter' => ['email' => $orderUser->email]])['data'][0]['attributes']['id'] ?? null;
-
-        // Otherwise create a new user
-        if (!$user) {
-            $user = $this->request('/api/application/users', 'post', [
-                'email' => $orderUser->email,
-                'username' => (preg_replace('/[^a-zA-Z0-9]/', '', strtolower(Str::transliterate($orderUser->name))) ?? Str::random(8)) . '_' . Str::random(4),
-                'first_name' => $orderUser->first_name ?? '',
-                'last_name' => $orderUser->last_name ?? '',
-            ])['attributes']['id'];
-
-            $returnData['created_user'] = true;
-        }
+        $user = $this->getOrCreateUser($orderUser);
 
         if (isset($settings['location'])) {
             $settings['location_ids'] = [$settings['location']];
@@ -371,6 +358,33 @@ class Pterodactyl extends Server
             'server' => $server['attributes']['id'],
             'link' => $this->config('host') . '/server/' . $server['attributes']['identifier'],
         ];
+    }
+
+    protected function getOrCreateUser($orderUser)
+    {
+        $page = 1;
+        do {
+            $users = $this->request('/api/application/users', 'get', [
+                'filter' => ['email' => $orderUser->email],
+                'page' => $page,
+            ]);
+
+            foreach ($users['data'] ?? [] as $user) {
+                if (isset($user['attributes']['email']) && strcasecmp($user['attributes']['email'], $orderUser->email) === 0) {
+                    return $user['attributes']['id'];
+                }
+            }
+
+            $totalPages = (int) ($users['meta']['pagination']['total_pages'] ?? $page);
+            $page++;
+        } while ($page <= $totalPages);
+
+        return $this->request('/api/application/users', 'post', [
+            'email' => $orderUser->email,
+            'username' => (preg_replace('/[^a-zA-Z0-9]/', '', strtolower(Str::transliterate($orderUser->name))) ?? Str::random(8)) . '_' . Str::random(4),
+            'first_name' => $orderUser->first_name ?? '',
+            'last_name' => $orderUser->last_name ?? '',
+        ])['attributes']['id'];
     }
 
     private function generateDeploymentData($settings, $environment)
