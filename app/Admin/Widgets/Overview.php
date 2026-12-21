@@ -2,8 +2,9 @@
 
 namespace App\Admin\Widgets;
 
+use App\Classes\Price;
 use App\Enums\DashboardPeriod;
-use App\Enums\InvoiceTransactionStatus;
+use App\Models\Currency;
 use App\Models\InvoiceTransaction;
 use App\Models\Service;
 use App\Models\Ticket;
@@ -32,25 +33,46 @@ class Overview extends BaseWidget
     protected function getStats(): array
     {
         return [
-            $this->invoiceTransaction(),
+            ...$this->revenue(),
             // Fewer new tickets is the good outcome, so the trend color is inverted
             $this->getData(Ticket::class, 'Tickets', lowerIsBetter: true),
             $this->getData(Service::class, 'Services'),
         ];
     }
 
-    private function invoiceTransaction(): Stat
+    /**
+     * Amounts in different currencies cannot be added up, so each currency gets its own stat.
+     *
+     * @return array<Stat>
+     */
+    private function revenue(): array
     {
-        $query = InvoiceTransaction::query()
-            ->where('status', InvoiceTransactionStatus::Succeeded)
-            ->where('is_credit_transaction', false);
+        $currencies = InvoiceTransaction::revenueCurrencies();
+
+        if ($currencies->count() < 2) {
+            return [$this->revenueStat('Revenue')];
+        }
+
+        return $currencies->map(function (string $code) {
+            $stat = $this->revenueStat("Revenue ($code)", $code);
+
+            return $stat->value((string) new Price([
+                'price' => $stat->getValue(),
+                'currency' => Currency::find($code) ?? new Currency,
+            ]));
+        })->all();
+    }
+
+    private function revenueStat(string $label, ?string $currency = null): Stat
+    {
+        $query = InvoiceTransaction::query()->revenue($currency);
 
         // Refunded money is not revenue
         $chart = $this->trend(Trend::query(clone $query))->sum('amount - refunded_amount');
 
         $previous = $this->previousPeriod(clone $query)->sum(DB::raw('amount - refunded_amount'));
 
-        return $this->stat('Revenue', $chart, $previous);
+        return $this->stat($label, $chart, $previous);
     }
 
     private function getData(string $model, string $name, bool $lowerIsBetter = false): Stat
