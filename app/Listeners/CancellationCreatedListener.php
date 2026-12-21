@@ -25,7 +25,7 @@ class CancellationCreatedListener implements ShouldQueue
 
             $event->cancellation->service->invoices()->where('status', 'pending')->update(['status' => 'cancelled']);
 
-            if ($event->cancellation->service->product->stock) {
+            if ($event->cancellation->service->product->stock !== null) {
                 $event->cancellation->service->product->increment('stock', $event->cancellation->service->quantity);
             }
         }
