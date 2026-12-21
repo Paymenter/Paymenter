@@ -7,9 +7,11 @@ use App\Models\Service;
 use App\Models\ServiceCancellation;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Validate;
+use Livewire\Attributes\Locked;
 
 class Cancel extends Component
 {
+    #[Locked]
     public Service $service;
 
     #[Validate('required|in:end_of_period,immediate')]
