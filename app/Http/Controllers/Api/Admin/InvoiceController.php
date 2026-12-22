@@ -31,7 +31,12 @@ class InvoiceController extends ApiController
     {
         // Fetch invoices with pagination
         $invoices = QueryBuilder::for(Invoice::class)
-            ->allowedFilters(['id', 'currency_code', 'user_id', 'status'])
+            ->allowedFilters([
+                $this->exactFilter('id'),
+                'currency_code',
+                $this->exactFilter('user_id'),
+                'status',
+            ])
             ->allowedIncludes($this->allowedIncludes(self::INCLUDES))
             ->allowedSorts(['id', 'created_at', 'updated_at', 'currency_code'])
             ->simplePaginate(request('per_page', 15));
