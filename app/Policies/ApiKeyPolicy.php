@@ -25,10 +25,11 @@ class ApiKeyPolicy
 
     /**
      * Determine whether the user can create models.
+     * A key can be given any API permission, so only users who hold every permission may create or edit one.
      */
     public function create(User $user): bool
     {
-        return $user->hasPermission('admin.api_keys.create');
+        return $user->hasPermission('admin.api_keys.create') && $user->hasPermission('*');
     }
 
     /**
@@ -36,7 +37,7 @@ class ApiKeyPolicy
      */
     public function update(User $user, ApiKey $api_key): bool
     {
-        return $user->hasPermission('admin.api_keys.update');
+        return $user->hasPermission('admin.api_keys.update') && $user->hasPermission('*');
     }
 
     /**
