@@ -40,6 +40,13 @@ class Virtfusion extends Server
                 'required' => true,
                 'encrypted' => true,
             ],
+            [
+                'name' => 'relation_prefix',
+                'type' => 'text',
+                'label' => 'Relation String Prefix',
+                'description' => 'Prefix to use for relation strings. Leave empty to use the external relational ID.',
+                'required' => false,
+            ],
         ];
     }
 
@@ -132,17 +139,21 @@ class Virtfusion extends Server
      */
     public function getUser(Service $service): string
     {
+        $prefix = trim((string) $this->config('relation_prefix'));
+        $relationId = $prefix !== '' ? $prefix . $service->user->id : $service->user->id;
+        $query = $prefix !== '' ? '?relStr=true' : '';
+
         try {
-            $response = $this->request('/users/' . $service->user->id . '/byExtRelation');
+            $response = $this->request('/users/' . rawurlencode((string) $relationId) . '/byExtRelation' . $query);
         } catch (Exception $e) {
             try {
                 $response = $this->request('/users', 'post', [
                     'email' => $service->user->email,
                     'name' => $service->user->name,
-                    'extRelationId' => $service->user->id,
+                    ($prefix !== '' ? 'relStr' : 'extRelationId') => $relationId,
                 ]);
             } catch (Exception $e) {
-                throw new Exception('Failed to create user, this is probably due to a wrong extRelationId');
+                throw new Exception('Failed to create user, this is probably due to a wrong relation identifier');
             }
         }
 
@@ -253,7 +264,11 @@ class Virtfusion extends Server
 
     public function ssoLink(Service $service): string
     {
-        $data = $this->request('/users/' . $service->user->id . '/authenticationTokens', 'post');
+        $prefix = trim((string) $this->config('relation_prefix'));
+        $relationId = $prefix !== '' ? $prefix . $service->user->id : $service->user->id;
+        $query = $prefix !== '' ? '?relStr=true' : '';
+
+        $data = $this->request('/users/' . rawurlencode((string) $relationId) . '/authenticationTokens' . $query, 'post');
 
         return rtrim($this->config('host'), '/') . $data['data']['authentication']['endpoint_complete'];
     }
