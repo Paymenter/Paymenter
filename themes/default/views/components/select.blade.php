@@ -63,7 +63,12 @@
     @keydown.escape="selectOpen = false"
     @keydown.down.prevent="if(selectOpen) { selectableItemActiveNext() } else { selectOpen = true }"
     @keydown.up.prevent="if(selectOpen) { selectableItemActivePrevious() } else { selectOpen = true }"
-    @keydown.enter.prevent="selectedValue = selectableItemActive.value; selectOpen = false"
+    @keydown.enter.prevent="if (!selectOpen) {
+        selectOpen = true;
+    } else if (selectableItemActive) {
+        selectedValue = selectableItemActive.value;
+        selectOpen = false;
+    }"
     class="relative w-full"
 >
     <button 
