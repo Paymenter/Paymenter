@@ -7,7 +7,7 @@ return [
         'return_home' => 'Vissza a főoldalra',
     ],
     '500' => [
-        'title' => 'Szerver hiba',
+        'title' => 'Szerverhiba',
         'message' => 'Sajnáljuk, valami hiba történt nálunk. Próbáld újra később.',
     ],
 ];
