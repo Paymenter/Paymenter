@@ -117,10 +117,10 @@
             @if ($twoFactorEnabled)
             <p class="text-sm text-primary-100">{{ __('account.two_factor_authentication_enabled') }}</p>
             <x-button.primary class="w-full mt-4" x-on:click="$store.confirmation.confirm({
-                                title: '{{ __('account.two_factor_authentication_disable') }}',
-                                message: '{{ __('account.two_factor_authentication_disable_description') }}',
-                                confirmText: '{{ __('account.confirm') }}',
-                                cancelText: '{{ __('account.cancel') }}',
+                                title: {{ \Illuminate\Support\Js::from(__('account.two_factor_authentication_disable')) }},
+                                message: {{ \Illuminate\Support\Js::from(__('account.two_factor_authentication_disable_description')) }},
+                                confirmText: {{ \Illuminate\Support\Js::from(__('account.confirm')) }},
+                                cancelText: {{ \Illuminate\Support\Js::from(__('account.cancel')) }},
                                 callback: () => $wire.disableTwoFactor()
                             })">
                 {{ __('account.two_factor_authentication_disable') }}

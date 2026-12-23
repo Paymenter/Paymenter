@@ -120,10 +120,10 @@
 
                 <div class="flex items-center gap-2">
                     <x-button.danger class="!px-2" x-on:click="$store.confirmation.confirm({
-                                title: '{{ __('account.remove_payment_method') }}',
-                                message: '{{ __('account.remove_payment_method_confirm', ['name' => $agreement->name]) }}',
-                                confirmText: '{{ __('account.confirm') }}',
-                                cancelText: '{{ __('account.cancel') }}',
+                                title: {{ \Illuminate\Support\Js::from(__('account.remove_payment_method')) }},
+                                message: {{ \Illuminate\Support\Js::from(__('account.remove_payment_method_confirm', ['name' => $agreement->name])) }},
+                                confirmText: {{ \Illuminate\Support\Js::from(__('account.confirm')) }},
+                                cancelText: {{ \Illuminate\Support\Js::from(__('account.cancel')) }},
                                 callback: () => $wire.removePaymentMethod('{{ $agreement->ulid }}')
                             })">
                         <x-ri-delete-bin-line class="size-4" />
