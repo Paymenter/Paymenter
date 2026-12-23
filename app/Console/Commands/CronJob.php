@@ -171,6 +171,38 @@ class CronJob extends Command
                 return $number;
             });
 
+            $this->runCronJob('services_cancelled', function ($number = 0) {
+                // End services that were cancelled for the end of the billing period, once that period is over
+                Service::whereIn('status', [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED])
+                    ->whereHas('cancellation', function ($query) {
+                        $query->where('type', 'end_of_period');
+                    })
+                    ->where('expires_at', '<', now())
+                    ->where(function ($query) {
+                        $query->whereNull('suspend_hold_until')->orWhere('suspend_hold_until', '<', now());
+                    })
+                    ->eachById(function ($service) use (&$number) {
+                        $service->cancelUnpaidInvoices('Service cancelled at the end of the billing period.');
+
+                        // What is still pending holds a payment or other items, so leave it to the steps for overdue services
+                        if ($service->invoices()->where('status', 'pending')->exists()) {
+                            return;
+                        }
+
+                        TerminateJob::dispatch($service);
+
+                        $service->update(['status' => 'cancelled']);
+
+                        if ($service->product->stock !== null) {
+                            $service->product->increment('stock', $service->quantity);
+                        }
+
+                        $number++;
+                    });
+
+                return $number;
+            });
+
             $this->runCronJob('services_suspended', function ($number = 0) {
                 // Suspend orders if due date is overdue for x days
                 Service::where('status', 'active')
