@@ -23,6 +23,12 @@ use Illuminate\View\Compilers\BladeCompiler;
 class NotificationHelper
 {
     /**
+     * Templates whose `url` lets the recipient sign in or take over the account.
+     * The link is left out of the email log, which other staff can read.
+     */
+    private const SECRET_LINK_TEMPLATES = ['password_reset', 'email_verification'];
+
+    /**
      * Send an email notification.
      */
     public static function sendEmailNotification(
@@ -33,11 +39,16 @@ class NotificationHelper
     ): void {
         $mail = new Mail($notificationTemplate, $data);
 
+        $logMail = $mail;
+        if (in_array($notificationTemplate->key, self::SECRET_LINK_TEMPLATES, true) && isset($data['url'])) {
+            $logMail = new Mail($notificationTemplate, array_merge($data, ['url' => '#']));
+        }
+
         $emailLog = EmailLog::create([
             'user_id' => $user->id,
             'subject' => $mail->envelope()->subject,
             'to' => $user->email,
-            'body' => $mail->render(),
+            'body' => $logMail->render(),
         ]);
 
         // Add the email log id to the payload
