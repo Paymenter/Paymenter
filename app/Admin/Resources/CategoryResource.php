@@ -67,7 +67,8 @@ class CategoryResource extends Resource
                     ->nullable()
                     ->visibility('public')
                     ->disk('public')
-                    ->acceptedFileTypes(['image/*'])
+                    // Not image/*: an SVG on the public disk runs its scripts when opened
+                    ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'])
                     ->columnSpanFull(),
             ])->columns(2);
     }
