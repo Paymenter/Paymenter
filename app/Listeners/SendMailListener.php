@@ -29,13 +29,20 @@ class SendMailListener
             }
 
             $invoice = $event->invoice;
+            // invoices survive their user (nullOnDelete), so there may be nobody to mail
+            if ($invoice->user === null) {
+                return;
+            }
             NotificationHelper::invoiceCreatedNotification($invoice->user, $invoice);
         } elseif ($event instanceof InvoicePaid) {
+            if ($event->invoice->user === null) {
+                return;
+            }
             NotificationHelper::invoicePaidNotification($event->invoice->user, $event->invoice);
         } elseif ($event instanceof InvoiceTransactionCreated || $event instanceof InvoiceTransactionUpdated) {
             // Check if status is failed
             $transaction = $event->invoiceTransaction;
-            if ($transaction->status === InvoiceTransactionStatus::Failed) {
+            if ($transaction->status === InvoiceTransactionStatus::Failed && $transaction->invoice->user !== null) {
                 NotificationHelper::invoicePaymentFailedNotification($transaction->invoice->user, $transaction->invoice);
             }
         } elseif ($event instanceof UserCreated) {
@@ -46,6 +53,9 @@ class SendMailListener
                 return;
             }
             $order = $event->order;
+            if ($order->user === null) {
+                return;
+            }
             NotificationHelper::orderCreatedNotification($order->user, $order);
         } elseif ($event instanceof Login) {
             $this->login($event);
