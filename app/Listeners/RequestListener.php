@@ -7,7 +7,6 @@ use Illuminate\Http\Client\Events\ConnectionFailed;
 use Illuminate\Http\Client\Events\ResponseReceived;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\File\File;
 
@@ -18,6 +17,15 @@ class RequestListener
         'authorization', 'password', 'password_confirmation',
         // Credentials used by server/gateway APIs (e.g. DirectAdmin passwd, LogicBoxes api-key)
         'passwd', 'passwd2', 'pass', 'api-key', 'api_key', 'apikey', 'key', 'secret', 'client_secret', 'token', 'access_token',
+        // Virtualizor sends its admin credentials in the query string
+        'adminapikey', 'adminapipass',
+    ];
+
+    /**
+     * Words that mark a key as a credential wherever they appear in it (refresh_token, x-api-key, set-cookie, ...)
+     */
+    private const sensitiveWords = [
+        'pass', 'passwd', 'password', 'secret', 'token', 'key', 'apikey', 'authorization', 'cookie', 'signature', 'credential', 'credentials',
     ];
 
     /**
@@ -134,7 +142,7 @@ class RequestListener
         }
 
         if ($response->redirect()) {
-            return 'Redirected to ' . $response->header('Location');
+            return 'Redirected to ' . $this->url($response->header('Location'));
         }
 
         if (empty($content)) {
@@ -203,7 +211,9 @@ class RequestListener
         $parts = array_map(function ($pair) use ($hidden) {
             [$name] = explode('=', $pair, 2);
 
-            return in_array(strtolower(urldecode(preg_replace('/\[\d*\]$/', '', $name))), $hidden, true) ? $name . '=********' : $pair;
+            $name = urldecode(preg_replace('/\[\d*\]$/', '', $name));
+
+            return in_array(strtolower($name), $hidden, true) || $this->isSensitive($name) ? $name . '=********' : $pair;
         }, explode('&', $query));
 
         return str_replace('?' . $query, '?' . implode('&', $parts), $url);
@@ -211,13 +221,32 @@ class RequestListener
 
     protected function hideParameters($data, $hidden)
     {
-        foreach ($hidden as $parameter) {
-            if (Arr::get($data, $parameter)) {
-                Arr::set($data, $parameter, '********');
+        if (!is_array($data)) {
+            return $data;
+        }
+
+        $hidden = array_map('strtolower', $hidden);
+
+        foreach ($data as $key => $value) {
+            if (is_string($key) && (in_array(strtolower($key), $hidden, true) || $this->isSensitive($key))) {
+                $data[$key] = '********';
+            } elseif (is_array($value)) {
+                $data[$key] = $this->hideParameters($value, $hidden);
+            } elseif (is_string($value) && preg_match('/^https?:\/\/\S+\?/i', $value)) {
+                // Login links returned by panels carry their token in the query string
+                $data[$key] = $this->url($value);
             }
         }
 
         return $data;
+    }
+
+    private function isSensitive(string $key): bool
+    {
+        // Split snake, kebab and camel case into lowercase words
+        $words = preg_split('/[^a-z0-9]+/', strtolower(preg_replace('/([a-z0-9])([A-Z])/', '$1_$2', $key)));
+
+        return array_intersect($words, self::sensitiveWords) !== [];
     }
 
     /**
