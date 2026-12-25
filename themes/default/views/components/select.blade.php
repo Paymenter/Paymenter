@@ -11,7 +11,7 @@
             this.$watch('selectOpen', () => {
                 if (this.selectOpen) {
                     this.selectableItemActive = this.selectableItems.find(item => item.value === this.selectedValue) 
-                        || this.selectableItems[0];
+                        || this.selectableItems[0] || null;
                     this.$nextTick(() => this.selectScrollToActiveItem());
                 }
                 this.selectPositionUpdate();
@@ -61,13 +61,27 @@
         }
     }"
     @keydown.escape="selectOpen = false"
+    @keydown.tab="selectOpen = false"
+    @keydown.home="if (selectOpen) { $event.preventDefault(); selectableItemActive = selectableItems[0] ?? null; selectScrollToActiveItem(); }"
+    @keydown.end="if (selectOpen) { $event.preventDefault(); selectableItemActive = selectableItems[selectableItems.length - 1] ?? null; selectScrollToActiveItem(); }"
     @keydown.down.prevent="if(selectOpen) { selectableItemActiveNext() } else { selectOpen = true }"
     @keydown.up.prevent="if(selectOpen) { selectableItemActivePrevious() } else { selectOpen = true }"
-    @keydown.enter.prevent="selectedValue = selectableItemActive.value; selectOpen = false"
+    @keydown.enter.prevent="if (!selectOpen) {
+        selectOpen = true;
+    } else if (selectableItemActive) {
+        selectedValue = selectableItemActive.value;
+        selectOpen = false;
+    }"
     class="relative w-full"
 >
     <button 
         x-ref="selectButton"
+        role="combobox"
+        aria-haspopup="listbox"
+        :aria-expanded="selectOpen.toString()"
+        :aria-controls="selectId + '-listbox'"
+        :aria-activedescendant="selectOpen && selectableItemActive ? selectableItemActive.value + '-' + selectId : null"
+        @keydown.space.prevent="if (!selectOpen) { selectOpen = true; } else if (selectableItemActive) { selectedValue = selectableItemActive.value; selectOpen = false; }"
         @click="selectOpen = !selectOpen"
         :class="{ 'ring-2 ring-offset-2 ring-neutral-800': selectOpen }"
         class="relative w-full min-h-[38px] py-2 pl-3 pr-10 text-left bg-background-secondary border border-neutral rounded-md shadow-sm cursor-pointer text-sm focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-neutral-800"
@@ -82,6 +96,8 @@
     <ul
         x-show="selectOpen"
         x-ref="selectableItemsList"
+        role="listbox"
+        :id="selectId + '-listbox'"
         @click.away="selectOpen = false"
         x-transition:enter="transition ease-out duration-100"
         x-transition:enter-start="opacity-0 scale-95"
@@ -93,6 +109,8 @@
         <template x-for="item in selectableItems" :key="item.value">
             <li
                 :id="item.value + '-' + selectId"
+                role="option"
+                :aria-selected="(item.value === selectedValue).toString()"
                 @click="selectedValue = item.value; selectOpen = false"
                 @mousemove="selectableItemActive = item"
                 :class="{ 'bg-neutral-700': selectableItemIsActive(item) }"
