@@ -19,17 +19,46 @@
         </div>
 
         @if ($product->availablePlans()->count() > 1)
-            <x-form.select wire:model.live="plan_id" name="plan_id" :label="__('general.select_plan')">
-                @foreach ($product->availablePlans() as $availablePlan)
-                    <option value="{{ $availablePlan->id }}">
-                        {{ $availablePlan->name }} -
-                        {{ $availablePlan->price()->formatted->price }}
-                        @if ($availablePlan->price()->has_setup_fee)
-                            + {{ $availablePlan->price()->formatted->setup_fee }} {{ __('product.setup_fee') }}
-                        @endif
-                    </option>
-                @endforeach
-            </x-form.select>
+            <div class="flex flex-col gap-2">
+                <label class="text-sm font-medium text-primary-100">
+                    {{ __('general.select_plan') }}
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    @foreach ($product->availablePlans() as $availablePlan)
+                        @php
+                            $isSelectedPlan = (int) $plan_id === (int) $availablePlan->id;
+                        @endphp
+                        <label
+                            for="plan_option_{{ $availablePlan->id }}"
+                            class="flex items-center justify-between gap-3 px-4 py-3 rounded-lg border transition-colors cursor-pointer {{ $isSelectedPlan ? 'border-primary bg-primary/10' : 'border-neutral bg-background-secondary hover:border-primary' }}"
+                        >
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <input
+                                    type="radio"
+                                    id="plan_option_{{ $availablePlan->id }}"
+                                    name="plan_id"
+                                    wire:model.live="plan_id"
+                                    value="{{ $availablePlan->id }}"
+                                    class="shrink-0 accent-primary cursor-pointer"
+                                />
+                                <span class="text-sm font-medium text-base truncate">
+                                    {{ $availablePlan->name }}
+                                </span>
+                            </div>
+                            <div class="flex flex-col items-end shrink-0">
+                                <span class="text-xs font-semibold text-primary whitespace-nowrap">
+                                    {{ $availablePlan->price()->formatted->price }}
+                                </span>
+                                @if ($availablePlan->price()->has_setup_fee)
+                                    <span class="text-xs text-base/60 whitespace-nowrap">
+                                        + {{ $availablePlan->price()->formatted->setup_fee }} {{ __('product.setup_fee') }}
+                                    </span>
+                                @endif
+                            </div>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
         @endif
 
         @foreach ($product->configOptions as $configOption)

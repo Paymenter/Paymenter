@@ -2,11 +2,17 @@
     <div class="flex flex-col md:grid md:grid-cols-4 gap-6">
         <div class="flex flex-col col-span-3 gap-4">
             @if (Cart::items()->count() === 0)
-                <div class="bg-background-secondary border border-neutral rounded-lg p-8 flex flex-col items-center justify-center gap-3 text-center">
+                <div class="bg-background-secondary border border-neutral rounded-lg p-8 flex flex-col items-center justify-center gap-4 text-center">
                     <x-ri-shopping-bag-line class="size-10 text-base/40" />
                     <h1 class="text-xl font-semibold text-base">
                         {{ __('product.empty_cart') }}
                     </h1>
+                    <a href="{{ route('home') }}" wire:navigate>
+                        <x-button.primary class="h-fit !w-fit">
+                            <x-ri-store-2-line class="size-4" />
+                            <span>{{ __('navigation.shop') }}</span>
+                        </x-button.primary>
+                    </a>
                 </div>
             @endif
 
@@ -99,7 +105,7 @@
                     <div class="flex items-end gap-2">
                         @if (!$coupon)
                             <div class="flex-1 min-w-0">
-                                <x-form.input wire:model="coupon" name="coupon" :label="__('product.coupon')" divClass="!mt-0" class="h-10" />
+                                <x-form.input wire:model="coupon" wire:keydown.enter="applyCoupon" name="coupon" :label="__('product.coupon')" divClass="!mt-0" class="h-10" />
                             </div>
                             <x-button.primary wire:click="applyCoupon" class="h-10 !w-fit shrink-0" wire:loading.attr="disabled">
                                 <x-loading target="applyCoupon" />
