@@ -234,11 +234,15 @@ class CronJob extends Command
         } catch (Exception $e) {
             DB::rollBack();
 
-            NotificationHelper::sendSystemEmailNotification('Cron Job Error', <<<HTML
+            NotificationHelper::sendSystemEmailNotification(
+                'Cron Job Error',
+                <<<'HTML'
                 An error occurred while running the cron job:<br>
-                <pre>{$e->getMessage()}.</pre><br>
+                <pre>{{ $exceptionMessage }}.</pre><br>
                 Please check the system and application logs for more details.
-                HTML);
+                HTML,
+                data: ['exceptionMessage' => $e->getMessage()],
+            );
 
             throw $e;
         }

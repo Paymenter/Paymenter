@@ -58,6 +58,7 @@ class NotificationHelper
         string $body,
         array $attachments = [],
         ?string $email = null,
+        array $data = [],
     ): void {
         if (!$email) {
             $email = config('settings.system_email_address');
@@ -68,6 +69,7 @@ class NotificationHelper
         $mail = new SystemMail([
             'subject' => $subject,
             'body' => $body,
+            'data' => $data,
         ]);
         $emailLog = EmailLog::create([
             'subject' => $mail->envelope()->subject,

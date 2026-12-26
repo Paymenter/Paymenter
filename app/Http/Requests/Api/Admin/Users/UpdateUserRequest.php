@@ -11,7 +11,7 @@ class UpdateUserRequest extends AdminApiRequest
     public function authorize(): bool
     {
         return parent::authorize()
-            && (!$this->exists('role_id') || $this->hasApiPermission('admin.roles.update'));
+            && $this->route('user')->role_id === null;
     }
 
     public function rules(): array
@@ -22,7 +22,6 @@ class UpdateUserRequest extends AdminApiRequest
             'email' => 'sometimes|required|email|max:255|unique:users,email,' . $this->route()->parameter('user')->id,
             'password' => 'sometimes|string|min:8',
             'email_verified_at' => 'sometimes|nullable|date',
-            'role_id' => 'sometimes|nullable|exists:roles,id',
         ];
     }
 }

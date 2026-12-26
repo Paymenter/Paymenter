@@ -40,18 +40,12 @@ class SystemMail extends Mailable
      */
     public function content(): Content
     {
-        $appName = config('app.name');
-        $body = <<<HTML
-        <p>Hi,</p>
-
-        {$this->mail['body']}
-
-        <small>This is an automated message sent from {$appName}</small>
-        HTML;
-
         return new Content(
             html: 'components.mail.system',
-            with: ['body' => $body],
+            with: [
+                'body' => $this->mail['body'],
+                'data' => $this->mail['data'] ?? [],
+            ],
         );
     }
 }

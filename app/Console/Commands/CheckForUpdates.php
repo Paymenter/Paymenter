@@ -69,12 +69,16 @@ class CheckForUpdates extends Command
             // Send notification to all admins
             NotificationHelper::sendSystemEmailNotification(
                 'New stable version available',
-                <<<HTML
-                A new stable version of Paymenter is available: {$version['latest']}.<br>
-                You are currently using version: {$currentVersion}.<br>
+                <<<'HTML'
+                A new stable version of Paymenter is available: {{ $latestVersion }}.<br>
+                You are currently using version: {{ $currentVersion }}.<br>
                 
                 Please update as soon as possible.
-                HTML
+                HTML,
+                data: [
+                    'latestVersion' => $version['latest'],
+                    'currentVersion' => $currentVersion,
+                ],
             );
         }
         Setting::updateOrCreate(
