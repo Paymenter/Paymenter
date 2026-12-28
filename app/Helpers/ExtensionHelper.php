@@ -496,12 +496,17 @@ class ExtensionHelper
                 $updateData['fee'] = $fee;
             }
 
-            return $invoice->transactions()->updateOrCreate(
-                [
-                    'transaction_id' => $transactionId,
-                ],
-                $updateData
-            );
+            $transaction = $invoice->transactions()->firstOrNew([
+                'transaction_id' => $transactionId,
+            ]);
+
+            if ($transaction->exists && $transaction->status === InvoiceTransactionStatus::Succeeded) {
+                $updateData['status'] = InvoiceTransactionStatus::Succeeded;
+            }
+
+            $transaction->fill($updateData)->save();
+
+            return $transaction;
         });
 
         return $transaction;

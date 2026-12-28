@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Jobs\Server\SuspendJob;
 use App\Jobs\Server\TerminateJob;
+use App\Models\Coupon;
+use App\Models\Invoice;
+use App\Models\Price;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Models\TicketMessage;
@@ -16,6 +19,110 @@ use Tests\TestCase;
 class CronjobTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_limited_coupon_expires_after_the_initial_purchase_and_last_discounted_renewal(): void
+    {
+        config(['settings.cronjob_invoice' => 7]);
+
+        $user = User::factory()->create();
+        $product = $this->createProduct();
+        Price::where('plan_id', $product->plan->id)->update(['price' => 100]);
+        $coupon = Coupon::create([
+            'code' => 'TWO-CYCLES',
+            'type' => 'percentage',
+            'applies_to' => 'price',
+            'value' => 50,
+            'recurring' => 2,
+        ]);
+        $service = Service::factory()->create([
+            'user_id' => $user->id,
+            'plan_id' => $product->plan->id,
+            'product_id' => $product->product->id,
+            'status' => Service::STATUS_ACTIVE,
+            'expires_at' => now()->addDays(2),
+            'currency_code' => 'USD',
+            'price' => 50,
+            'quantity' => 1,
+            'coupon_id' => $coupon->id,
+        ]);
+
+        foreach ([Invoice::STATUS_PAID, Invoice::STATUS_CANCELLED] as $status) {
+            $invoice = Invoice::factory()->create([
+                'user_id' => $user->id,
+                'currency_code' => 'USD',
+                'status' => $status,
+            ]);
+            $invoice->items()->create([
+                'reference_id' => $service->id,
+                'reference_type' => Service::class,
+                'description' => 'Initial purchase',
+                'quantity' => 1,
+                'price' => 50,
+            ]);
+        }
+
+        foreach ([50, 100, 100] as $expectedPrice) {
+            $this->artisan('app:cron-job')->assertExitCode(0);
+
+            $invoice = $service->invoices()->where('status', Invoice::STATUS_PENDING)->firstOrFail();
+            $this->assertEquals($expectedPrice, $invoice->items()->firstOrFail()->price);
+
+            DB::table('invoices')->where('id', $invoice->id)->update(['status' => Invoice::STATUS_PAID]);
+            $service->update(['expires_at' => now()->addDays(2)]);
+        }
+
+        $service->update(['price' => 75]);
+        $this->artisan('app:cron-job')->assertExitCode(0);
+        $invoice = $service->invoices()->where('status', Invoice::STATUS_PENDING)->firstOrFail();
+        $this->assertEquals(75, $invoice->items()->firstOrFail()->price);
+    }
+
+    public function test_unlimited_coupon_remains_discounted_after_multiple_paid_invoices(): void
+    {
+        config(['settings.cronjob_invoice' => 7]);
+
+        $user = User::factory()->create();
+        $product = $this->createProduct();
+        Price::where('plan_id', $product->plan->id)->update(['price' => 100]);
+        $coupon = Coupon::create([
+            'code' => 'UNLIMITED',
+            'type' => 'percentage',
+            'applies_to' => 'price',
+            'value' => 50,
+            'recurring' => 0,
+        ]);
+        $service = Service::factory()->create([
+            'user_id' => $user->id,
+            'plan_id' => $product->plan->id,
+            'product_id' => $product->product->id,
+            'status' => Service::STATUS_ACTIVE,
+            'expires_at' => now()->addDays(2),
+            'currency_code' => 'USD',
+            'price' => 50,
+            'quantity' => 1,
+            'coupon_id' => $coupon->id,
+        ]);
+
+        for ($i = 0; $i < 3; $i++) {
+            $invoice = Invoice::factory()->create([
+                'user_id' => $user->id,
+                'currency_code' => 'USD',
+                'status' => Invoice::STATUS_PAID,
+            ]);
+            $invoice->items()->create([
+                'reference_id' => $service->id,
+                'reference_type' => Service::class,
+                'description' => 'Previous cycle',
+                'quantity' => 1,
+                'price' => 50,
+            ]);
+        }
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $invoice = $service->invoices()->where('status', Invoice::STATUS_PENDING)->firstOrFail();
+        $this->assertEquals(50, $invoice->items()->firstOrFail()->price);
+    }
 
     /**
      * A basic unit test example.

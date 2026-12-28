@@ -56,15 +56,11 @@ class CronJob extends Command
                         return;
                     }
 
-                    // Calculate if we should edit the price because of the coupon
-                    if ($service->coupon) {
-                        // Calculate what iteration of the coupon we are in
-                        $iteration = $service->invoices()->count() + 1;
-                        if ($iteration == $service->coupon->recurring) {
-                            // Calculate the price
-                            $service->price = $service->calculatePrice();
-                            $service->save();
-                        }
+                    // The initial purchase counts as the first discounted cycle.
+                    if ($service->coupon && $service->coupon->recurring > 1
+                        && $service->invoices()->where('status', Invoice::STATUS_PAID)->count() == $service->coupon->recurring) {
+                        $service->price = $service->calculatePrice();
+                        $service->save();
                     }
 
                     // If service price is 0, immediately activate next period

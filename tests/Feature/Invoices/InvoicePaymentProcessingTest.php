@@ -153,6 +153,41 @@ class InvoicePaymentProcessingTest extends TestCase
         $this->assertEquals('test_txn_123', $transaction->transaction_id);
     }
 
+    public function test_successful_payment_cannot_revert_to_failed_or_processing()
+    {
+        $invoice = $this->createInvoiceWithItem();
+        $transaction = ExtensionHelper::addPayment($invoice, 'Stripe', 100, transactionId: 'test_txn_123');
+
+        foreach ([InvoiceTransactionStatus::Failed, InvoiceTransactionStatus::Processing] as $status) {
+            $updated = ExtensionHelper::addPayment($invoice, 'Stripe', 100, fee: 2.50, transactionId: 'test_txn_123', status: $status);
+
+            $this->assertSame($transaction->id, $updated->id);
+            $this->assertSame(InvoiceTransactionStatus::Succeeded, $updated->fresh()->status);
+            $this->assertEquals(2.50, $updated->fee);
+            $this->assertSame(Invoice::STATUS_PAID, $invoice->fresh()->status);
+            $this->assertSame(0.0, $invoice->fresh()->remaining);
+        }
+
+        $this->assertSame(1, $invoice->transactions()->count());
+    }
+
+    public function test_failed_payment_can_progress_to_processing_and_succeeded()
+    {
+        $invoice = $this->createInvoiceWithItem();
+        $transaction = ExtensionHelper::addFailedPayment($invoice, 'Stripe', 100, transactionId: 'test_txn_123');
+
+        $processing = ExtensionHelper::addProcessingPayment($invoice, 'Stripe', 100, transactionId: 'test_txn_123');
+        $this->assertSame($transaction->id, $processing->id);
+        $this->assertSame(InvoiceTransactionStatus::Processing, $processing->fresh()->status);
+        $this->assertSame(Invoice::STATUS_PENDING, $invoice->fresh()->status);
+
+        $succeeded = ExtensionHelper::addPayment($invoice, 'Stripe', 100, transactionId: 'test_txn_123');
+        $this->assertSame($transaction->id, $succeeded->id);
+        $this->assertSame(InvoiceTransactionStatus::Succeeded, $succeeded->fresh()->status);
+        $this->assertSame(Invoice::STATUS_PAID, $invoice->fresh()->status);
+        $this->assertSame(1, $invoice->transactions()->count());
+    }
+
     public function test_partial_payment_keeps_invoice_pending()
     {
         $invoice = $this->createInvoiceWithItem(100.00);
