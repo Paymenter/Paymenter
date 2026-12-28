@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use OwenIt\Auditing\Contracts\Auditable;
 
+/**
+ * @property-read User $user
+ */
 #[ObservedBy([ServiceObserver::class])]
 class Service extends Model implements Auditable
 {

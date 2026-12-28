@@ -84,6 +84,9 @@ class EditService extends EditRecord
                                 break;
                             case 'terminate':
                                 $sdata = ExtensionHelper::terminateServer($record);
+                                if ($sdata !== false && $data['sendNotification']) {
+                                    NotificationHelper::serverTerminatedNotification($record->user, $record, is_array($sdata) ? $sdata : []);
+                                }
                                 break;
                             case 'upgrade':
                                 $sdata = ExtensionHelper::upgradeServer($record);
