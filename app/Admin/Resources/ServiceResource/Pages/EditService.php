@@ -14,6 +14,7 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Utilities\Get;
 
 class EditService extends EditRecord
 {
@@ -56,6 +57,7 @@ class EditService extends EditRecord
                 ->schema([
                     Select::make('action')
                         ->label('Action')
+                        ->live()
                         ->options([
                             'create' => 'Create server',
                             'suspend' => 'Suspend server',
@@ -65,6 +67,7 @@ class EditService extends EditRecord
                         ])->required(),
                     Checkbox::make('sendNotification')
                         ->label('Send Notification')
+                        ->visible(fn (Get $get) => !in_array($get('action'), ['unsuspend', 'upgrade']))
                         ->default(false),
                 ])
                 ->action(function (array $data, Service $record, Action $action): void {
@@ -78,12 +81,18 @@ class EditService extends EditRecord
                                 break;
                             case 'suspend':
                                 $sdata = ExtensionHelper::suspendServer($record);
+                                if ($data['sendNotification']) {
+                                    NotificationHelper::serverSuspendedNotification($record->order->user, $record, $sdata);
+                                }
                                 break;
                             case 'unsuspend':
                                 $sdata = ExtensionHelper::unsuspendServer($record);
                                 break;
                             case 'terminate':
                                 $sdata = ExtensionHelper::terminateServer($record);
+                                if ($data['sendNotification']) {
+                                    NotificationHelper::serverTerminatedNotification($record->order->user, $record, $sdata);
+                                }
                                 break;
                             case 'upgrade':
                                 $sdata = ExtensionHelper::upgradeServer($record);
