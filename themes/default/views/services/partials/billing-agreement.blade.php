@@ -10,10 +10,10 @@
         </button>
         @if($service->billingAgreement)
         <button  x-on:click="$store.confirmation.confirm({
-                                title: '{{ __('services.remove_payment_method') }}',
-                                message: '{{ __('services.remove_payment_method_confirm', ['name' => $service->billingAgreement->name]) }}',
-                                confirmText: '{{ __('common.confirm') }}',
-                                cancelText: '{{ __('common.cancel') }}',
+                                title: {{ \Illuminate\Support\Js::from(__('services.remove_payment_method')) }},
+                                message: {{ \Illuminate\Support\Js::from(__('services.remove_payment_method_confirm', ['name' => $service->billingAgreement->name])) }},
+                                confirmText: {{ \Illuminate\Support\Js::from(__('common.confirm')) }},
+                                cancelText: {{ \Illuminate\Support\Js::from(__('common.cancel')) }},
                                 callback: () => $wire.clearBillingAgreement()
                             })" class="cursor-pointer">
             <x-ri-close-line class="inline size-4 ml-1 text-base/50" />

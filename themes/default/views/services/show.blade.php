@@ -78,7 +78,7 @@
                     @endif
                     @if($service->upgrade()->where('status', 'pending')->exists())
                     <x-button.primary class="h-fit !w-fit"
-                        @click="Alpine.store('notifications').addNotification([{message: '{{ __('services.upgrade_pending') }}', type: 'error'}])">
+                        @click="Alpine.store('notifications').addNotification([{message: {{ \Illuminate\Support\Js::from(__('services.upgrade_pending')) }}, type: 'error'}])">
                         <span>{{ __('services.upgrade') }}</span>
                     </x-button.primary>
                     @endif
