@@ -143,10 +143,10 @@
                             @if (!config('settings.ticket_client_closing_disabled', false) && $ticket->status !== 'closed')
                                 <x-button.danger type="button" class="sm:!w-fit order-2 sm:order-1"
                                     x-on:click.prevent="$store.confirmation.confirm({
-                                        title: '{{ __('ticket.close_ticket') }}',
-                                        message: '{{ __('ticket.close_ticket_confirmation') }}',
-                                        confirmText: '{{ __('common.confirm') }}',
-                                        cancelText: '{{ __('common.cancel') }}',
+                                        title: {{ \Illuminate\Support\Js::from(__('ticket.close_ticket')) }},
+                                        message: {{ \Illuminate\Support\Js::from(__('ticket.close_ticket_confirmation')) }},
+                                        confirmText: {{ \Illuminate\Support\Js::from(__('common.confirm')) }},
+                                        cancelText: {{ \Illuminate\Support\Js::from(__('common.cancel')) }},
                                         callback: () => $wire.closeTicket()
                                     })">
                                     {{ __('ticket.close_ticket') }}
