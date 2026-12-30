@@ -68,7 +68,7 @@ return [
     'refund_amount_positive' => 'Refusjonsbeløpet må være større enn 0.',
     'refund_amount_exceeds_refundable' => 'Refusjonsbeløpet kan ikke overstige det refunderbare beløpet på :max.',
     'credit_refund_warning_title' => 'Refusjon av kredittinnskudd',
-    'credit_refund_warning' => 'Refusjon av denne betalingen trekker ikke fra kundens kontokreditt. Trekk fra eventuell gjenværende kreditt manuelt.',
+    'credit_refund_warning' => "Refusjon av denne betalingen trekker ikke fra kundens kontokreditt. Trekk fra eventuell gjenværende kreditt manuelt.",
     'refund_success' => 'Refusjonen er gjennomført.',
     'refund_failed' => 'Refusjonen mislyktes.',
     'refund_via_gateway' => 'Refunder via betalingsløsningen',
@@ -80,7 +80,7 @@ return [
     'payment_method_not_usable' => 'Denne betalingsmetoden kan ikke brukes på denne fakturaen.',
     'saved_payment_method_charged' => 'Den lagrede betalingsmetoden ble belastet.',
     'payment_processing_failed' => 'Kan ikke behandle betaling. Vennligst prøv igjen eller bruk en annen betalingsmetode.',
-    'payment_failed' => 'Betaling mislyktes. Prøv igjen eller bruke en annen betalingsmetode.',
+    'payment_failed' => 'Betaling mislyktes. Prøv igjen eller bruk en annen betalingsmetode.',
     'invoice_paid' => 'Fakturaen ble betalt.',
 
 ];

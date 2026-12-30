@@ -34,11 +34,11 @@ return [
     ],
 
     'all_rights_reserved' => 'Minden jog fenntartva.',
-    'copyright' => '© :year :app_name. | All rights reserved.',
-    'powered_by' => 'Powered by',
+    'copyright' => '© :year :app_name. | Minden jog fenntartva.',
+    'powered_by' => 'Működteti',
     'update' => 'Frissítés',
     'save' => 'Mentés',
-    'select_plan' => 'Select a plan',
-    'language' => 'Language',
-    'select_language' => 'Select language',
+    'select_plan' => 'Válassz csomagot',
+    'language' => 'Nyelv',
+    'select_language' => 'Nyelv kiválasztása',
 ];

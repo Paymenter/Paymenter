@@ -15,14 +15,14 @@ return [
     'edit' => 'Muokkaa',
 
     'apply' => 'Käytä',
-    'coupon' => 'Coupon',
-    'each' => ':price each',
+    'coupon' => 'Kuponki',
+    'each' => ':price kukin',
     'price' => 'Hinta',
     'setup_fee' => 'Asennusmaksu',
 
     'in_stock' => 'Varastossa',
     'out_of_stock' => 'Tuote :product on loppunut varastosta',
-    'not_available' => ':product is not available in your currency',
+    'not_available' => ':product ei ole saatavilla valuutassasi',
     'user_limit' => 'Olet saavuttanut :product tuotteen maksimirajan',
     'already_in_cart' => 'This product is already in your cart and cannot be added again.',
     'cart_max_items' => 'Your cart cannot contain more than :max items.',

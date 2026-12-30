@@ -34,11 +34,11 @@ return [
     ],
 
     'all_rights_reserved' => 'Kaikki oikeudet pidätetään.',
-    'copyright' => '© :year :app_name. | All rights reserved.',
-    'powered_by' => 'Powered by',
+    'copyright' => '©️ :year :app_name. - Kaikki oikeudet pidätetään.',
+    'powered_by' => 'Voimanlähteenä',
     'update' => 'Päivitä',
     'save' => 'Tallenna',
-    'select_plan' => 'Select a plan',
-    'language' => 'Language',
-    'select_language' => 'Select language',
+    'select_plan' => 'Valitse tilaus',
+    'language' => 'Kieli',
+    'select_language' => 'Valitse kieli',
 ];
