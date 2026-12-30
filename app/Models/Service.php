@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Classes\Price;
 use App\Classes\Settings;
+use App\Enums\InvoiceTransactionStatus;
 use App\Models\Traits\HasProperties;
 use App\Observers\ServiceObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Facades\DB;
 use OwenIt\Auditing\Contracts\Auditable;
 
 #[ObservedBy([ServiceObserver::class])]
@@ -177,6 +179,30 @@ class Service extends Model implements Auditable
     public function invoices()
     {
         return $this->hasManyThrough(Invoice::class, InvoiceItem::class, 'reference_id', 'id', 'id', 'invoice_id')->where('reference_type', Service::class);
+    }
+
+    /**
+     * Cancel the pending invoices that are only for this service and that hold no payment.
+     * An invoice with a payment on it, also one that is still processing, is left alone.
+     */
+    public function cancelUnpaidInvoices(string $reason): void
+    {
+        DB::transaction(function () use ($reason) {
+            // Same lock as adding a payment. An invoice with two items for this service is returned twice
+            $invoices = $this->invoices()->where('status', Invoice::STATUS_PENDING)->lockForUpdate()->get()->unique('id');
+
+            foreach ($invoices as $invoice) {
+                $onlyThisService = $invoice->items->every(
+                    fn ($item) => $item->reference_type === self::class && $item->reference_id == $this->id
+                );
+
+                if (!$onlyThisService || $invoice->transactions()->where('status', '!=', InvoiceTransactionStatus::Failed)->exists()) {
+                    continue;
+                }
+
+                $invoice->update(['status' => Invoice::STATUS_CANCELLED, 'cancellation_reason' => $reason]);
+            }
+        });
     }
 
     /**

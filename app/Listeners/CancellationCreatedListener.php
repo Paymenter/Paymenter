@@ -29,6 +29,14 @@ class CancellationCreatedListener implements ShouldQueue
                 $event->cancellation->service->product->increment('stock', $event->cancellation->service->quantity);
             }
         }
-        // If the cancellation is scheduled, we don't need to do anything as it will be handled by the cron job
+        // If the cancellation is scheduled, the cron job ends the service. Only its open renewal invoice has to go now,
+        // because paying it would renew the service
+        if ($event->cancellation->type == 'end_of_period') {
+            $service = $event->cancellation->service;
+
+            if ($service->expires_at && in_array($service->status, [Service::STATUS_ACTIVE, Service::STATUS_SUSPENDED])) {
+                $service->cancelUnpaidInvoices('Service cancelled at the end of the billing period.');
+            }
+        }
     }
 }
