@@ -93,7 +93,9 @@ class User extends Authenticatable implements Auditable, FilamentUser, HasAvatar
     public function avatar(): Attribute
     {
         return Attribute::make(
-            get: fn () => 'https://www.gravatar.com/avatar/' . md5(strtolower($this->email)) . '?d=' . urlencode((string) config('settings.gravatar_default')),
+            get: fn () => config('settings.gravatar_enabled', true)
+                ? 'https://www.gravatar.com/avatar/' . md5(strtolower($this->email)) . '?d=' . urlencode((string) config('settings.gravatar_default'))
+                : 'data:image/svg+xml;base64,' . base64_encode(svg('ri-user-3-fill', attributes: ['color' => '#64748b'])->toHtml()),
         );
     }
 

@@ -644,6 +644,14 @@ class Settings
             ],
             'other' => [
                 [
+                    'name' => 'gravatar_enabled',
+                    'label' => 'Use Gravatar',
+                    'type' => 'checkbox',
+                    'database_type' => 'boolean',
+                    'default' => true,
+                    'description' => 'When disabled, a local user icon is shown instead of loading avatars from Gravatar.',
+                ],
+                [
                     'name' => 'gravatar_default',
                     'label' => 'Gravatar Default',
                     'description' => 'Default image to use when a user does not have a Gravatar. ',
