@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\ExtensionHelper;
 use App\Jobs\Server\SuspendJob;
 use App\Jobs\Server\TerminateJob;
 use App\Models\Coupon;
@@ -500,6 +501,43 @@ class CronjobTest extends TestCase
             'id' => $product->product->id,
             'stock' => 1,
         ]);
+    }
+
+    public function test_a_service_paid_after_cron_selects_it_is_not_terminated(): void
+    {
+        Queue::fake();
+        $product = $this->createProduct(['stock' => 0]);
+        $service = Service::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'product_id' => $product->product->id,
+            'plan_id' => $product->plan->id,
+            'status' => Service::STATUS_SUSPENDED,
+            'expires_at' => now()->subDays(15),
+        ]);
+        $invoice = Invoice::factory()->create(['user_id' => $service->user_id, 'status' => Invoice::STATUS_PENDING]);
+        $invoice->items()->create([
+            'reference_id' => $service->id,
+            'reference_type' => Service::class,
+            'description' => 'Renewal',
+            'quantity' => 1,
+            'price' => 10,
+        ]);
+
+        // Pay just after cron reads the suspended service, before it acts on it.
+        $paid = false;
+        Service::retrieved(function (Service $candidate) use ($service, $invoice, &$paid) {
+            if (!$paid && $candidate->is($service)) {
+                $paid = true;
+                ExtensionHelper::addPayment($invoice->id, null, 10);
+            }
+        });
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $this->assertSame(Invoice::STATUS_PAID, $invoice->fresh()->status);
+        Queue::assertNotPushed(TerminateJob::class);
+        $this->assertSame(Service::STATUS_ACTIVE, $service->fresh()->status);
+        $this->assertSame(0, $product->product->fresh()->stock);
     }
 
     public function test_all_overdue_services_are_terminated_when_there_are_more_than_one_chunk(): void
