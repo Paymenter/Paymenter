@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Events\Service as ServiceEvent;
+use App\Models\BillingAgreement;
 use App\Models\Service;
 
 class ServiceObserver
@@ -13,6 +14,18 @@ class ServiceObserver
     public function created(Service $service): void
     {
         event(new ServiceEvent\Created($service));
+    }
+
+    /**
+     * Handle the Service "updating" event.
+     */
+    public function updating(Service $service): void
+    {
+        // A saved payment method belongs to one user, so it must not follow the service to someone else
+        if ($service->isDirty('user_id') && $service->billing_agreement_id
+            && BillingAgreement::whereKey($service->billing_agreement_id)->value('user_id') != $service->user_id) {
+            $service->billing_agreement_id = null;
+        }
     }
 
     /**
