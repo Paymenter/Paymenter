@@ -58,9 +58,27 @@ class Change extends Command
             $value = $form[0] ?? $form[1];
         }
 
+        // the setting definition decides how the value is stored and read back;
+        // writing only the value left array settings as strings, which then
+        // crashed every request that decoded them
+        $definition = Settings::getSetting($key);
+        $type = $definition->database_type ?? 'string';
+
+        if ($type === 'array' && $value !== null && !is_array(json_decode((string) $value, true))) {
+            $this->error($key . ' is stored as an array, give it json, for example [\"1.1.1.1/32\"]');
+
+            return self::FAILURE;
+        }
+
         Setting::updateOrCreate(
             ['key' => $key],
-            ['value' => $value]
+            [
+                'value' => $value,
+                'type' => $type,
+                'encrypted' => $definition->encrypted ?? false,
+            ]
         );
+
+        return self::SUCCESS;
     }
 }
