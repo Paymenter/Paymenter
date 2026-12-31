@@ -145,14 +145,20 @@ class CPanel extends Server
             ]
         );
 
-        if ($response->json()['metadata']['result'] === 1) {
-            $service->properties()->updateOrCreate([
-                'key' => 'cpanel_username',
-            ], [
-                'name' => 'cPanel username',
-                'value' => strtolower($username),
-            ]);
+        $metadata = $response->json('metadata');
+
+        // whm answers 200 even when the account was not created (duplicate
+        // domain, unknown package, quota), so the result flag is the only signal
+        if (($metadata['result'] ?? 0) !== 1) {
+            throw new Exception('Error creating cPanel account: ' . ($metadata['reason'] ?? 'unknown error'));
         }
+
+        $service->properties()->updateOrCreate([
+            'key' => 'cpanel_username',
+        ], [
+            'name' => 'cPanel username',
+            'value' => strtolower($username),
+        ]);
 
         return true;
     }
