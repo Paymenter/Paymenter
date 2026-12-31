@@ -12,6 +12,8 @@ return [
     'loading' => 'Loading...',
     'saved' => 'Saved!',
     'leave' => 'Leave',
+    'show_password' => 'Show password',
+    'hide_password' => 'Hide password',
     'impersonating' => 'You are currently impersonating',
     'select_option' => 'Select option',
     'select_multiple_tip' => 'Pro tip: Hold down the Ctrl (Windows) / Command (Mac) button to select multiple options.',
