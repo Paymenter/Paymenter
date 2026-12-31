@@ -10,12 +10,11 @@
 
         @case('slider')
             <div x-data="{
-                options: @js($config->children->map(fn($child) => ['option' => $child->name, 'value' => $child->id, 'price' => ($showPriceTag && $child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit)->available) ? (string)$child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit) : ''])),
+                options: @js($config->children->map(fn($child) => ['option' => $child->name, 'value' => $child->id, 'price' => ($showPriceTag && $child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit)->available) ? (string)$child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit) : '', 'is_free' => (bool)$child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit)->is_free])->values()),
                 showPriceTag: @js($showPriceTag),
                 selectedOption: 0,
                 backendOption: $wire.entangle('{{ $name }}').live,
                 progressOption: '0%',
-                segmentsWidthOption: '0%',
 
                 init() {
                     const initialValue = this.$wire.get('{{ $name }}');
@@ -24,55 +23,82 @@
                         this.selectedOption = foundIndex;
                     }
                     this.updateSliderVisuals();
-                    $watch('selectedOption', Alpine.debounce(() => this.backendOption = this.options[this.selectedOption].value, 300))
+                    $watch('selectedOption', Alpine.debounce(() => {
+                        if (this.options[this.selectedOption]) {
+                            this.backendOption = this.options[this.selectedOption].value;
+                        }
+                    }, 200));
+                },
+
+                get currentOption() {
+                    return this.options[this.selectedOption] || { option: '', price: '', is_free: true };
                 },
 
                 updateSliderVisuals() {
+                    if (this.options.length <= 1) {
+                        this.progressOption = '100%';
+                        return;
+                    }
                     this.progressOption = `${(this.selectedOption / (this.options.length - 1)) * 100}%`;
-                    this.segmentsWidthOption = `${100 / (this.options.length - 1)}%`;
                 },
 
                 setOptionValue(index) {
                     this.selectedOption = parseInt(index);
                     this.updateSliderVisuals();
                 }
-            }" class="flex flex-col gap-1 relative">
-                <label for="{{ $name }}"
-                    class="mb-1 text-sm text-primary-100">
-                    {{ $config->label ?? $config->name }}
-                </label>
-                <div class="relative flex items-center" :style="`--progress:${progressOption};--segments-width:${segmentsWidthOption}`" wire:ignore>
-                    <div class="
-                        absolute left-2.5 right-2.5 h-1.5 bg-background-secondary rounded-full overflow-hidden transition-all duration-500 ease-in-out
-                        before:absolute before:inset-0 before:bg-primary
-                        before:[mask-image:_linear-gradient(to_right,theme(colors.white),theme(colors.white)_var(--progress),transparent_var(--progress))]
-                        [&[x-cloak]]:hidden" aria-hidden="true" x-cloak></div>
-                    <input class="
-                        relative appearance-none cursor-pointer w-full bg-transparent focus:outline-none transition-all duration-500 ease-in-out
-                        [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5
-                        [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-none
-                        [&::-webkit-slider-thumb]:focus:ring-0 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5
-                        [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-base [&::-moz-range-thumb]:border-none
-                        [&::-moz-range-thumb]:shadow-none [&::-moz-range-thumb]:focus:ring-0
-                    " type="range" min="0" :max="options.length - 1" x-model="selectedOption" @input="setOptionValue(selectedOption)" aria-label="Option Slider" name="{{ $name }}" id="{{ $name }}" />
+            }" class="flex flex-col gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="{{ $name }}" class="text-sm font-medium text-primary-100">
+                        {{ $config->label ?? $config->name }}
+                    </label>
+                    <div class="flex items-center gap-2 px-2.5 py-1 rounded-md bg-background-secondary border border-neutral text-xs font-semibold">
+                        <span class="text-base" x-text="currentOption.option"></span>
+                        @if($showPriceTag)
+                            <span x-show="currentOption.price" class="text-primary" x-text="currentOption.price"></span>
+                        @endif
+                    </div>
                 </div>
-                <!-- Options -->
-                <ul class="flex justify-between text-xs font-medium text-light px-2.5">
-                    @foreach($config->children as $child)
-                        <li class="relative @if($showPriceTag) pb-7 @else pb-2 @endif">
-                            <button @click="setOptionValue({{ $loop->index }})" class="absolute flex flex-col items-center -translate-x-1/2">
-                                <span class="text-sm font-semibold">
+
+                <div class="bg-background-secondary border border-neutral rounded-lg p-4 flex flex-col gap-3">
+                    <div class="relative flex items-center py-1" :style="`--progress:${progressOption}`" wire:ignore>
+                        <div class="
+                            absolute left-2 right-2 h-1.5 bg-neutral rounded-full overflow-hidden
+                            before:absolute before:inset-0 before:bg-primary
+                            before:[mask-image:_linear-gradient(to_right,theme(colors.white),theme(colors.white)_var(--progress),transparent_var(--progress))]
+                            [&[x-cloak]]:hidden" aria-hidden="true" x-cloak></div>
+                        <input class="
+                            relative appearance-none cursor-pointer w-full bg-transparent focus:outline-none
+                            [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5
+                            [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-primary [&::-webkit-slider-thumb]:shadow
+                            [&::-webkit-slider-thumb]:focus:ring-0 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5
+                            [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-primary
+                            [&::-moz-range-thumb]:shadow [&::-moz-range-thumb]:focus:ring-0
+                        " type="range" min="0" :max="Math.max(0, options.length - 1)" x-model="selectedOption" @input="setOptionValue(selectedOption)" aria-label="Option Slider" name="{{ $name }}" id="{{ $name }}" />
+                    </div>
+
+                    <div class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));">
+                        @foreach($config->children as $child)
+                            @php
+                                $childPriceObj = $child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit);
+                            @endphp
+                            <button
+                                type="button"
+                                @click="setOptionValue({{ $loop->index }})"
+                                :class="selectedOption == {{ $loop->index }} ? 'border-primary bg-primary/10 text-base' : 'border-neutral bg-background text-base/70 hover:border-primary'"
+                                class="flex flex-col items-center justify-center px-2 py-1.5 rounded-md border text-center transition-colors cursor-pointer"
+                            >
+                                <span class="text-xs font-semibold whitespace-nowrap">
                                     {{ $child->name }}
                                 </span>
-                                @if($showPriceTag)
-                                    <span class="text-sm font-semibold hidden lg:inline">
-                                        {{ ($showPriceTag && $child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit)->available) ? $child->price(billing_period: $plan->billing_period, billing_unit: $plan->billing_unit) : '' }}
+                                @if($showPriceTag && $childPriceObj->available)
+                                    <span class="text-xs whitespace-nowrap {{ $childPriceObj->is_free ? 'text-green-500' : 'text-base/50' }}">
+                                        {{ $childPriceObj }}
                                     </span>
                                 @endif
                             </button>
-                        </li>
-                    @endforeach
-                </ul>
+                        @endforeach
+                    </div>
+                </div>
             </div>
         @break
 
