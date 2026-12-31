@@ -31,9 +31,9 @@ class TicketMessageController extends ApiController
     {
         // Fetch ticketMessages with pagination
         $ticketMessages = QueryBuilder::for(TicketMessage::class)
-            ->allowedFilters(['id', 'currency_code'])
+            ->allowedFilters([$this->exactFilter('id')])
             ->allowedIncludes($this->allowedIncludes(self::INCLUDES))
-            ->allowedSorts(['id', 'created_at', 'updated_at', 'currency_code'])
+            ->allowedSorts(['id', 'created_at', 'updated_at'])
             ->simplePaginate(request('per_page', 15));
 
         // Return the ticketMessages as a JSON response

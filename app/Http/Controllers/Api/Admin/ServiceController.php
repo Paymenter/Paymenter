@@ -35,7 +35,13 @@ class ServiceController extends ApiController
     {
         // Fetch services with pagination
         $services = QueryBuilder::for(Service::class)
-            ->allowedFilters(['quantity', 'price', 'expires_at', 'subscription_id', 'status'])
+            ->allowedFilters([
+                $this->exactFilter('quantity'),
+                $this->exactFilter('price'),
+                $this->exactFilter('expires_at'),
+                'subscription_id',
+                'status',
+            ])
             ->allowedIncludes($this->allowedIncludes(self::INCLUDES))
             ->allowedSorts(['id', 'created_at', 'updated_at', 'expires_at', 'status'])
             ->simplePaginate(request('per_page', 15));

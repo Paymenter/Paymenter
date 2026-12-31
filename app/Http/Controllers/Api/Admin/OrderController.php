@@ -31,7 +31,7 @@ class OrderController extends ApiController
     {
         // Fetch orders with pagination
         $orders = QueryBuilder::for(Order::class)
-            ->allowedFilters(['id', 'currency_code'])
+            ->allowedFilters([$this->exactFilter('id'), 'currency_code'])
             ->allowedIncludes($this->allowedIncludes(self::INCLUDES))
             ->allowedSorts(['id', 'created_at', 'updated_at', 'currency_code'])
             ->simplePaginate(request('per_page', 15));

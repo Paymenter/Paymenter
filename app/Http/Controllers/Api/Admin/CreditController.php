@@ -30,7 +30,7 @@ class CreditController extends ApiController
     {
         // Fetch credits with pagination
         $credits = QueryBuilder::for(Credit::class)
-            ->allowedFilters(['id', 'currency_code', 'user_id'])
+            ->allowedFilters([$this->exactFilter('id'), 'currency_code', $this->exactFilter('user_id')])
             ->allowedIncludes($this->allowedIncludes(self::INCLUDES))
             ->allowedSorts(['id', 'created_at', 'updated_at', 'currency_code'])
             ->simplePaginate(request('per_page', 15));
