@@ -28,4 +28,9 @@ class ApiKey extends Model implements Auditable
     protected $auditExclude = [
         'last_used_at',
     ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
 }

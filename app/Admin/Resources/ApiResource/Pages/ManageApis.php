@@ -19,6 +19,7 @@ class ManageApis extends ManageRecords
                 $token = 'PAYM' . bin2hex(random_bytes(32));
                 $data['token'] = hash('sha256', $token);
                 $data['type'] = 'admin';
+                $data['user_id'] = auth()->id();
 
                 Notification::make()
                     ->title('API Token Created')
