@@ -57,9 +57,12 @@ class PayPal extends Gateway
             ],
         ]);
 
-        if (!isset($result->links[1]->href)) {
+        if (!isset($result->links[1]->href, $result->id)) {
             throw new Exception('Failed to create billing agreement.');
         }
+
+        // PayPal sends the setup token back as approval_token_id; only accept the one created in this session
+        session()->put('paypal_setup_token', $result->id);
 
         return $result->links[1]->href;
     }
@@ -78,9 +81,14 @@ class PayPal extends Gateway
             'approval_token_id' => 'required|string|max:255',
         ]);
 
-        $tokenId = $request->input('approval_token_id');
+        $tokenId = (string) $request->input('approval_token_id');
+        $expected = (string) session()->pull('paypal_setup_token', '');
+        if ($expected === '' || !hash_equals($expected, $tokenId)) {
+            abort(403);
+        }
+
         $url = $this->config('test_mode') ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
-        $request = $this->request('post', $url . '/v3/vault/payment-tokens', [
+        $paymentToken = $this->request('post', $url . '/v3/vault/payment-tokens', [
             'payment_source' => [
                 'token' => [
                     'id' => $tokenId,
@@ -89,11 +97,15 @@ class PayPal extends Gateway
             ],
         ]);
 
+        if (!isset($paymentToken->id, $paymentToken->payment_source->paypal->email_address)) {
+            throw new Exception('Failed to save the PayPal payment method.');
+        }
+
         ExtensionHelper::makeBillingAgreement(
             Auth::user(),
             'PayPal',
-            'PayPal ' . $request->payment_source->paypal->email_address,
-            $request->id,
+            'PayPal ' . $paymentToken->payment_source->paypal->email_address,
+            $paymentToken->id,
             'paypal',
         );
 
