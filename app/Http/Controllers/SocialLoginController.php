@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Actions\Auth\Login;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GithubProvider;
 use Laravel\Socialite\Two\GoogleProvider;
@@ -90,6 +92,10 @@ class SocialLoginController extends Controller
             return redirect()->route('register')->with('error', __('auth.oauth.account_not_registered'));
         }
 
+        if (!$user->email_verified_at) {
+            $this->claimUnverifiedAccount($user);
+        }
+
         if ($user->tfa_secret) {
             Session::put('2fa', [
                 'user_id' => $user->id,
@@ -103,5 +109,22 @@ class SocialLoginController extends Controller
         (new Login)->execute($user, true);
 
         return redirect()->route('home');
+    }
+
+    /**
+     * Anyone can register an address they don't own and wait for its owner to sign in with a provider.
+     * The provider has now proven who owns the address, so drop every way the earlier registrant could still get in.
+     */
+    private function claimUnverifiedAccount(User $user): void
+    {
+        $user->forceFill([
+            'password' => Hash::make(Str::password(32)),
+            'tfa_secret' => null,
+            'email_verified_at' => now(),
+        ])->save();
+
+        $user->sessions()->delete();
+        $user->passkeys()->delete();
+        $user->tokens()->update(['revoked' => true]);
     }
 }
