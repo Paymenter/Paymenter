@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Jobs\Server\SuspendJob;
 use App\Jobs\Server\TerminateJob;
 use App\Mail\Mail as NotificationMail;
+use App\Models\BillingAgreement;
 use App\Models\Coupon;
 use App\Models\EmailLog;
+use App\Models\Gateway;
 use App\Models\Invoice;
 use App\Models\Price;
 use App\Models\Service;
@@ -151,7 +153,7 @@ class CronjobTest extends TestCase
         $this->assertCount(1, array_keys($this->remindedInvoiceIds(), $invoice->id));
     }
 
-    public function test_reminder_is_not_sent_if_the_service_has_a_subscription(): void
+    public function test_reminder_is_not_sent_if_the_service_has_an_old_gateway_subscription(): void
     {
         config(['settings.cronjob_invoice_reminder' => 3]);
         Mail::fake();
@@ -196,6 +198,43 @@ class CronjobTest extends TestCase
 
         $this->assertSame(1, $service->invoices()->count());
         $this->assertSame([], $this->remindedInvoiceIds());
+    }
+
+    public function test_reminder_is_sent_if_charging_the_billing_agreement_failed(): void
+    {
+        config(['settings.cronjob_invoice' => 7, 'settings.cronjob_invoice_reminder' => 3]);
+        Mail::fake();
+
+        $user = User::factory()->create();
+        $product = $this->createProduct();
+        // The extension does not exist, so charging the agreement throws
+        $gateway = Gateway::create(['name' => 'Broken', 'extension' => 'BrokenGateway', 'type' => 'gateway', 'enabled' => true]);
+        $agreement = BillingAgreement::create([
+            'user_id' => $user->id,
+            'gateway_id' => $gateway->id,
+            'name' => 'Visa **** 4242',
+            'external_reference' => 'pm_123',
+        ]);
+        $service = Service::factory()->create([
+            'user_id' => $user->id,
+            'plan_id' => $product->plan->id,
+            'product_id' => $product->product->id,
+            'status' => Service::STATUS_ACTIVE,
+            'expires_at' => now()->addDays(6),
+            'currency_code' => 'USD',
+            'price' => 10,
+            'quantity' => 1,
+            'billing_agreement_id' => $agreement->id,
+        ]);
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+        $invoice = $service->invoices()->where('status', Invoice::STATUS_PENDING)->sole();
+        $this->assertDatabaseHas('email_logs', ['user_id' => $user->id, 'subject' => 'Invoice payment failed']);
+        $this->assertSame([], $this->remindedInvoiceIds());
+
+        $this->travel(3)->days();
+        $this->artisan('app:cron-job')->assertExitCode(0);
+        $this->assertSame([$invoice->id], $this->remindedInvoiceIds());
     }
 
     private function createInvoiceDueInDays(int $days, array $attributes = []): Invoice

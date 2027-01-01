@@ -54,7 +54,7 @@ class CronJob extends Command
                     ->whereDate('due_at', now()->addDays((int) config('settings.cronjob_invoice_reminder', 3)))
                     ->whereHas('user')
                     ->get()->each(function ($invoice) use (&$number) {
-                        // Invoices of a subscription are paid automatically
+                        // Old gateway subscriptions are only charged around the due date, so these invoices are not late yet
                         if ($invoice->items->contains(fn ($item) => $item->reference_type === Service::class && $item->reference?->subscription_id)) {
                             return;
                         }
