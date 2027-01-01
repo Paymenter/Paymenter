@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Jobs\Server\SuspendJob;
 use App\Jobs\Server\TerminateJob;
+use App\Mail\Mail as NotificationMail;
 use App\Models\Coupon;
+use App\Models\EmailLog;
 use App\Models\Invoice;
 use App\Models\Price;
 use App\Models\Service;
@@ -13,6 +15,7 @@ use App\Models\TicketMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
@@ -122,6 +125,95 @@ class CronjobTest extends TestCase
 
         $invoice = $service->invoices()->where('status', Invoice::STATUS_PENDING)->firstOrFail();
         $this->assertEquals(50, $invoice->items()->firstOrFail()->price);
+    }
+
+    public function test_reminder_is_sent_for_pending_invoices_due_in_the_configured_number_of_days(): void
+    {
+        config(['settings.cronjob_invoice_reminder' => 3]);
+        Mail::fake();
+
+        $invoice = $this->createInvoiceDueInDays(3);
+        $this->createInvoiceDueInDays(2);
+        $this->createInvoiceDueInDays(4);
+        $this->createInvoiceDueInDays(3, ['status' => Invoice::STATUS_PAID]);
+        $this->createInvoiceDueInDays(3, ['status' => Invoice::STATUS_DRAFT]);
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $this->assertSame([$invoice->id], $this->remindedInvoiceIds());
+        $this->assertDatabaseHas('cron_stats', ['key' => 'invoice_reminders_sent', 'value' => 1]);
+        $this->assertStringContainsString($invoice->due_at->format('F j, Y'), EmailLog::where('subject', 'Invoice reminder')->sole()->body);
+
+        // The next day the invoice is due in 2 days, so it is not reminded again
+        $this->travel(1)->days();
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $this->assertCount(1, array_keys($this->remindedInvoiceIds(), $invoice->id));
+    }
+
+    public function test_reminder_is_not_sent_if_the_service_has_a_subscription(): void
+    {
+        config(['settings.cronjob_invoice_reminder' => 3]);
+        Mail::fake();
+
+        $product = $this->createProduct();
+        $invoice = $this->createInvoiceDueInDays(3);
+        $service = Service::factory()->create([
+            'user_id' => $invoice->user_id,
+            'plan_id' => $product->plan->id,
+            'product_id' => $product->product->id,
+            'status' => Service::STATUS_ACTIVE,
+            'expires_at' => now()->addDays(3),
+            'currency_code' => 'USD',
+            'price' => 10,
+            'quantity' => 1,
+            'subscription_id' => 'sub_123',
+        ]);
+        $invoice->items()->update(['reference_id' => $service->id, 'reference_type' => Service::class]);
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+        $this->assertSame([], $this->remindedInvoiceIds());
+    }
+
+    public function test_reminder_is_not_sent_for_an_invoice_created_in_the_same_run(): void
+    {
+        config(['settings.cronjob_invoice' => 7, 'settings.cronjob_invoice_reminder' => 3]);
+        Mail::fake();
+
+        $product = $this->createProduct();
+        $service = Service::factory()->create([
+            'user_id' => User::factory()->create()->id,
+            'plan_id' => $product->plan->id,
+            'product_id' => $product->product->id,
+            'status' => Service::STATUS_ACTIVE,
+            'expires_at' => now()->addDays(3),
+            'currency_code' => 'USD',
+            'price' => 10,
+            'quantity' => 1,
+        ]);
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $this->assertSame(1, $service->invoices()->count());
+        $this->assertSame([], $this->remindedInvoiceIds());
+    }
+
+    private function createInvoiceDueInDays(int $days, array $attributes = []): Invoice
+    {
+        $invoice = Invoice::factory()->create(array_merge([
+            'user_id' => User::factory()->create()->id,
+            'status' => Invoice::STATUS_PENDING,
+            'due_at' => now()->addDays($days),
+        ], $attributes));
+        $invoice->items()->create(['description' => 'Item', 'quantity' => 1, 'price' => 10]);
+
+        return $invoice;
+    }
+
+    private function remindedInvoiceIds(): array
+    {
+        return Mail::queued(NotificationMail::class, fn ($mail) => $mail->emailTemplate->key === 'invoice_reminder')
+            ->map(fn ($mail) => $mail->data['invoice']->id)->values()->all();
     }
 
     /**

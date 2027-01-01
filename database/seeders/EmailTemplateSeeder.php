@@ -68,6 +68,31 @@ class EmailTemplateSeeder extends Seeder
             'edit_preference_message' => 'Notify me about new invoices',
             'in_app_url' => '{{ route("invoices.show", $invoice) }}',
         ],
+        'invoice_reminder' => [
+            'subject' => 'Invoice reminder',
+            'body' => <<<'HTML'
+                # Invoice reminder
+
+                This is a reminder that your invoice from {{ $invoice->created_at->format('F j, Y') }} is still unpaid.
+
+                - Amount due: **{{ $invoice->formattedRemaining }}**
+                - Due date: {{ $invoice->due_at->format('F j, Y') }}
+
+                Please pay the invoice before the due date to avoid service interruptions.
+
+                <div class="action">
+                	<a class="button button-blue" href="{{ route('invoices.show', $invoice) }}">
+                		Pay Invoice
+                	</a>
+                </div>
+                HTML,
+            'in_app_title' => 'Invoice reminder',
+            'in_app_body' => 'Your invoice of {{ $invoice->formattedRemaining }} is due on {{ $invoice->due_at->format("F j, Y") }}.',
+            'mail_enabled' => 'choice_on',
+            'in_app_enabled' => 'choice_on',
+            'edit_preference_message' => 'Remind me about unpaid invoices',
+            'in_app_url' => '{{ route("invoices.show", $invoice) }}',
+        ],
         'invoice_paid' => [
             'subject' => 'Invoice paid',
             'body' => <<<'HTML'

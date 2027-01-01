@@ -48,6 +48,32 @@ class CronJob extends Command
         DB::beginTransaction();
 
         try {
+            // Send reminders if due date is x days away, before new invoices are created so those don't get one right away
+            $this->runCronJob('invoice_reminders_sent', function ($number = 0) {
+                Invoice::where('status', Invoice::STATUS_PENDING)
+                    ->whereDate('due_at', now()->addDays((int) config('settings.cronjob_invoice_reminder', 3)))
+                    ->whereHas('user')
+                    ->get()->each(function ($invoice) use (&$number) {
+                        // Invoices of a subscription are paid automatically
+                        if ($invoice->items->contains(fn ($item) => $item->reference_type === Service::class && $item->reference?->subscription_id)) {
+                            return;
+                        }
+
+                        DB::afterCommit(function () use ($invoice) {
+                            try {
+                                NotificationHelper::invoiceReminderNotification($invoice->user, $invoice);
+                            } catch (Exception $e) {
+                                // A failed reminder should not stop the other ones
+                                report($e);
+                            }
+                        });
+
+                        $number++;
+                    });
+
+                return $number;
+            });
+
             // Send invoices if due date is x days away
             $this->runCronJob('invoices_created', function ($number = 0) {
                 Service::where('status', 'active')->where('expires_at', '<', now()->addDays((int) config('settings.cronjob_invoice', 7)))->get()->each(function ($service) use (&$number) {

@@ -170,6 +170,11 @@ class NotificationHelper
         self::invoiceNotification($user, $invoice, 'new_invoice_created');
     }
 
+    public static function invoiceReminderNotification(User $user, Invoice $invoice): void
+    {
+        self::invoiceNotification($user, $invoice, 'invoice_reminder');
+    }
+
     public static function invoicePaidNotification(User $user, Invoice $invoice): void
     {
         self::invoiceNotification($user, $invoice, 'invoice_paid');
