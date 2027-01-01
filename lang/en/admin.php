@@ -3,6 +3,7 @@
 return [
 
     'cronjob' => [
+        'invoice_reminders_sent' => 'Invoice reminders sent',
         'invoices_created' => 'Invoices created',
         'orders_cancelled' => 'Orders cancelled',
         'upgrade_invoices_updated' => 'Upgrade invoices updated',

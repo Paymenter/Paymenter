@@ -18,6 +18,7 @@ class CronStatFactory extends Factory
     public function definition(): array
     {
         $keys = [
+            'invoice_reminders_sent',
             'invoices_created',
             'orders_cancelled',
             'upgrade_invoices_updated',
