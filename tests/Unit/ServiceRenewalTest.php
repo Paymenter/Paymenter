@@ -92,6 +92,38 @@ class ServiceRenewalTest extends TestCase
         $this->assertEquals(5.00, $otherItem->fresh()->price);
     }
 
+    public function test_cron_reprices_only_the_matching_pending_upgrade_item(): void
+    {
+        config(['app.version' => 'development']);
+        [$service, , , $invoice] = $this->createRenewalAndUpgrade();
+        $item = $invoice->items()->firstOrFail();
+        $fee = $invoice->items()->create([
+            'description' => 'Setup fee',
+            'price' => 5,
+            'quantity' => 1,
+        ]);
+
+        $service->update(['expires_at' => now()->addDays(15)]);
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $this->assertEquals(15, $item->fresh()->price);
+        $this->assertEquals(5, $fee->fresh()->price);
+        $this->assertEquals(20, $invoice->fresh()->total);
+    }
+
+    public function test_cron_skips_cancelled_upgrade_invoices(): void
+    {
+        config(['app.version' => 'development']);
+        [$service, , , $invoice] = $this->createRenewalAndUpgrade();
+        $item = $invoice->items()->firstOrFail();
+        $invoice->update(['status' => Invoice::STATUS_CANCELLED]);
+        $service->update(['expires_at' => now()->addDays(15)]);
+
+        $this->artisan('app:cron-job')->assertExitCode(0);
+
+        $this->assertEquals($item->price, $item->fresh()->price);
+    }
+
     public function test_renewal_does_not_reprice_cancelled_upgrade_invoices(): void
     {
         $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));

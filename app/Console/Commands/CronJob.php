@@ -152,14 +152,16 @@ class CronJob extends Command
 
                         return;
                     }
-                    if (!$upgrade->invoice) {
+                    if ($upgrade->invoice?->status !== Invoice::STATUS_PENDING) {
                         return;
                     }
 
                     $price = $upgrade->calculatePrice()->price;
-                    $upgrade->invoice->items()->get()->each(function ($item) use ($price) {
-                        $item->update(['price' => $price]);
-                    });
+                    $upgrade->invoice->items()
+                        ->where('reference_type', ServiceUpgrade::class)
+                        ->where('reference_id', $upgrade->id)
+                        ->get()
+                        ->each(fn ($item) => $item->update(['price' => $price]));
 
                     $number++;
                 });
